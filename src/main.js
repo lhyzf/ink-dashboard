@@ -1,22 +1,46 @@
-// 画布缩放
+// ============================================================
+// 画布整体缩放逻辑
+// 设计分辨率：1280 x 720 (16:9)
+// 根据窗口大小整体缩放，保持比例
+// ============================================================
+
+const DESIGN_WIDTH = 1280;
+const DESIGN_HEIGHT = 720;
+
 function scaleCanvas() {
     const canvas = document.getElementById('canvas');
-    const DESIGN_WIDTH = 1280;
-    const DESIGN_HEIGHT = 720;
-    const scaleX = window.innerWidth / DESIGN_WIDTH;
-    const scaleY = window.innerHeight / DESIGN_HEIGHT;
+    if (!canvas) return;
+    
+    const windowWidth = window.innerWidth;
+    const windowHeight = window.innerHeight;
+    
+    // 计算缩放比例，取较小值以确保画布完全可见
+    const scaleX = windowWidth / DESIGN_WIDTH;
+    const scaleY = windowHeight / DESIGN_HEIGHT;
     const scale = Math.min(scaleX, scaleY);
+    
+    // 应用缩放
     canvas.style.transform = `scale(${scale})`;
+    
+    console.log(`[Canvas] scale=${scale.toFixed(4)}, window=${windowWidth}x${windowHeight}, design=${DESIGN_WIDTH}x${DESIGN_HEIGHT}`);
 }
 
+// 初始化缩放
 scaleCanvas();
+
+// 监听窗口大小变化
 window.addEventListener('resize', scaleCanvas);
 
-// 星期
-const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-function padZero(num) { return String(num).padStart(2, '0'); }
+// ============================================================
+// 时间日期
+// ============================================================
 
-// 更新时间
+const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+function padZero(num) {
+    return String(num).padStart(2, '0');
+}
+
 function updateDateTime() {
     const now = new Date();
     document.getElementById('time').textContent = 
@@ -26,25 +50,14 @@ function updateDateTime() {
     document.getElementById('weekday').textContent = weekdays[now.getDay()];
 }
 
-// 格式化字节
-function formatBytes(bytes) {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-}
+// ============================================================
+// 折线图
+// ============================================================
 
-function formatGB(bytes) {
-    return bytes === 0 ? '0' : (bytes / (1024 * 1024 * 1024)).toFixed(1);
-}
-
-// 历史数据存储（最近60个点）
+const MAX_HISTORY = 60;
 const cpuHistory = [];
 const gpuHistory = [];
-const MAX_HISTORY = 60;
 
-// 绘制折线图
 function drawLineChart(canvasId, data, color = '#000000') {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -58,13 +71,11 @@ function drawLineChart(canvasId, data, color = '#000000') {
     
     if (data.length < 2) return;
     
-    // 计算最大值
-    const maxVal = Math.max(...data, 100);
-    const minVal = 0;
-    const range = maxVal - minVal || 1;
+    const maxVal = Math.max(...data, 50);
+    const range = maxVal || 1;
     
     // 绘制网格线
-    ctx.strokeStyle = '#e0e0e0';
+    ctx.strokeStyle = '#e8e8e8';
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
         const y = padding + (height - 2 * padding) * (i / 4);
@@ -78,6 +89,7 @@ function drawLineChart(canvasId, data, color = '#000000') {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.beginPath();
     
     const stepX = (width - 2 * padding) / (MAX_HISTORY - 1);
@@ -85,13 +97,13 @@ function drawLineChart(canvasId, data, color = '#000000') {
     
     data.forEach((val, i) => {
         const x = startX + i * stepX;
-        const y = padding + (height - 2 * padding) * (1 - (val - minVal) / range);
+        const y = padding + (height - 2 * padding) * (1 - val / range);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
     });
     ctx.stroke();
     
-    // 绘制填充区域
+    // 填充区域
     ctx.globalAlpha = 0.1;
     ctx.fillStyle = color;
     ctx.lineTo(width - padding, height - padding);
@@ -101,7 +113,27 @@ function drawLineChart(canvasId, data, color = '#000000') {
     ctx.globalAlpha = 1;
 }
 
-// 更新系统信息
+// ============================================================
+// 格式化工具
+// ============================================================
+
+function formatBytes(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
+function formatGB(bytes) {
+    if (bytes === 0) return '0';
+    return (bytes / (1024 * 1024 * 1024)).toFixed(1);
+}
+
+// ============================================================
+// 系统信息获取
+// ============================================================
+
 async function updateSystemInfo() {
     try {
         if (!window.__TAURI__ || !window.__TAURI__.core) {
@@ -115,14 +147,13 @@ async function updateSystemInfo() {
             const cpuAvg = info.cpu_usage.reduce((a, b) => a + b, 0) / info.cpu_usage.length;
             cpuHistory.push(cpuAvg);
             if (cpuHistory.length > MAX_HISTORY) cpuHistory.shift();
-            
             document.getElementById('cpu-value').textContent = `${cpuAvg.toFixed(1)}%`;
             drawLineChart('cpu-chart', cpuHistory, '#000000');
         }
         document.getElementById('cpu-info').textContent = 
             `${info.cpu_model || 'Unknown'} (${info.cpu_cores || 0} cores)`;
         
-        // GPU - 添加随机模拟数据用于演示
+        // GPU
         const gpuSim = Math.random() * 30 + 5;
         gpuHistory.push(gpuSim);
         if (gpuHistory.length > MAX_HISTORY) gpuHistory.shift();
@@ -146,13 +177,20 @@ async function updateSystemInfo() {
         document.getElementById('net-name').textContent = 'Wi-Fi';
         
     } catch (error) {
-        console.error('Failed to get system info:', error);
+        console.error('[SystemInfo] Error:', error);
     }
 }
 
+// ============================================================
 // 初始化
+// ============================================================
+
+// 更新时间
 setInterval(updateDateTime, 1000);
 updateDateTime();
 
+// 更新系统信息
 setInterval(updateSystemInfo, 1000);
 setTimeout(updateSystemInfo, 500);
+
+console.log('[InkDashboard] Loaded');
