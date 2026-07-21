@@ -63,10 +63,22 @@ function formatGB(bytes) {
 async function updateSystemInfo() {
     try {
         // 检查 Tauri API 是否可用
-        if (!window.__TAURI__ || !window.__TAURI__.core) {
-            console.log('Tauri API not available');
+        if (!window.__TAURI__) {
+            console.log('window.__TAURI__ not available');
             return;
         }
+        
+        if (!window.__TAURI__.core) {
+            console.log('window.__TAURI__.core not available');
+            return;
+        }
+        
+        if (typeof window.__TAURI__.core.invoke !== 'function') {
+            console.log('window.__TAURI__.core.invoke is not a function');
+            return;
+        }
+        
+        console.log('Calling get_system_info...');
         
         // 调用 Tauri 后端
         const info = await window.__TAURI__.core.invoke('get_system_info');
@@ -112,6 +124,11 @@ updateDateTime();
 
 // 更新系统信息（每2秒）
 setInterval(updateSystemInfo, 2000);
-setTimeout(updateSystemInfo, 1000);
+
+// 等待 Tauri API 就绪
+window.addEventListener('load', () => {
+    console.log('Window loaded, __TAURI__:', !!window.__TAURI__);
+    setTimeout(updateSystemInfo, 500);
+});
 
 console.log('Ink Dashboard loaded!');
