@@ -1,0 +1,133 @@
+/* 基础样式重置 */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100vw;
+    height: 100vh;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Mono", "Menlo", monospace;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* 画布：固定设计分辨率 1280x720 (16:9) */
+#canvas {
+    width: 1280px;
+    height: 720px;
+    background: #ffffff;
+    display: flex;
+    padding: 50px;
+    gap: 60px;
+    /* transform 由 JS 根据窗口大小动态计算 */
+    transform-origin: center center;
+}
+
+/* 面板布局 */
+.panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-left {
+    width: 350px;
+    flex-shrink: 0;
+    justify-content: center;
+    gap: 24px;
+}
+
+.panel-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+}
+
+/* 时间显示 - 固定字体大小 */
+.time {
+    font-size: 96px;
+    font-weight: 700;
+    color: #000000;
+    letter-spacing: 4px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* 日期显示 */
+.date {
+    font-size: 36px;
+    font-weight: 500;
+    color: #333333;
+    letter-spacing: 2px;
+}
+
+/* 星期显示 */
+.weekday {
+    font-size: 28px;
+    font-weight: 400;
+    color: #666666;
+    letter-spacing: 1px;
+}
+
+/* 信息卡片 */
+.info-card {
+    background: #f5f5f5;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 16px 20px;
+}
+
+/* 信息头部 */
+.info-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.info-icon {
+    font-size: 18px;
+    font-weight: 700;
+    color: #000000;
+    letter-spacing: 2px;
+}
+
+.info-value {
+    font-size: 24px;
+    font-weight: 600;
+    color: #000000;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 进度条 */
+.progress-bar {
+    width: 100%;
+    height: 12px;
+    background: #e0e0e0;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+
+.progress-fill {
+    height: 100%;
+    background: #000000;
+    border-radius: 6px;
+    transition: width 0.3s ease;
+}
+
+/* 详细信息 */
+.info-detail {
+    font-size: 14px;
+    color: #888888;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

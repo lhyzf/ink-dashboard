@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/nicholasconfer/tauri/dev/packages/cli/schema.json",
+  "productName": "Ink Dashboard",
+  "version": "1.0.0",
+  "identifier": "com.inkdashboard.app",
+  "build": {
+    "beforeDevCommand": "",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "",
+    "frontendDist": "../src"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Ink Dashboard",
+        "width": 1280,
+        "height": 720,
+        "minWidth": 640,
+        "minHeight": 360,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": true,
+        "transparent": false,
+        "alwaysOnTop": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  }
+}

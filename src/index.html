@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ink Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 画布容器：固定设计尺寸1280x720，通过JS计算缩放比例 -->
+    <div id="canvas">
+        <!-- 左侧：时间日期 -->
+        <div class="panel panel-left">
+            <div class="time" id="time">00:00:00</div>
+            <div class="date" id="date">2025-01-01</div>
+            <div class="weekday" id="weekday">星期三</div>
+        </div>
+
+        <!-- 右侧：系统信息 -->
+        <div class="panel panel-right">
+            <!-- CPU -->
+            <div class="info-card">
+                <div class="info-header">
+                    <span class="info-icon">CPU</span>
+                    <span class="info-value" id="cpu-usage">--%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="cpu-bar" style="width: 0%"></div>
+                </div>
+                <div class="info-detail" id="cpu-detail">加载中...</div>
+            </div>
+
+            <!-- GPU -->
+            <div class="info-card">
+                <div class="info-header">
+                    <span class="info-icon">GPU</span>
+                    <span class="info-value" id="gpu-usage">--</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="gpu-bar" style="width: 0%"></div>
+                </div>
+                <div class="info-detail" id="gpu-detail">加载中...</div>
+            </div>
+
+            <!-- 磁盘 -->
+            <div class="info-card">
+                <div class="info-header">
+                    <span class="info-icon">DISK</span>
+                    <span class="info-value" id="disk-usage">-- / -- GB</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="disk-bar" style="width: 0%"></div>
+                </div>
+                <div class="info-detail" id="disk-detail">加载中...</div>
+            </div>
+
+            <!-- 网络 -->
+            <div class="info-card">
+                <div class="info-header">
+                    <span class="info-icon">NET</span>
+                    <span class="info-value" id="net-speed">↑-- ↓-- KB/s</span>
+                </div>
+                <div class="info-detail" id="net-detail">加载中...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+</body>
+</html>
