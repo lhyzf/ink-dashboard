@@ -1,10 +1,10 @@
-// === 画布缩放：fixed定位 + translate居中 + scale ===
+// === 画布缩放 ===
 const DW = 1280, DH = 720;
-const canvas = document.getElementById('canvas');
+const canvasEl = document.getElementById('canvas');
 
 function applyScale() {
     const s = Math.min(window.innerWidth / DW, window.innerHeight / DH);
-    canvas.style.transform = `translate(-50%, -50%) scale(${s})`;
+    canvasEl.style.transform = `translate(-50%, -50%) scale(${s})`;
 }
 applyScale();
 window.addEventListener('resize', applyScale);
@@ -21,15 +21,14 @@ function updateTime() {
 }
 
 // === 折线图 ===
-// 使用固定的canvas像素尺寸，避免getBoundingClientRect受transform影响
-const CHART_W = 392; // CSS width
-const CHART_H = 160; // CSS height
-const DPR = 2; // retina
+const CHART_W = 354;
+const CHART_H = 190;
+const DPR = 2;
 const MAX_POINTS = 60;
 const cpuHistory = [];
 const gpuHistory = [];
 
-function initCanvas(cv) {
+function initChart(cv) {
     cv.width = CHART_W * DPR;
     cv.height = CHART_H * DPR;
     cv.style.width = CHART_W + 'px';
@@ -39,26 +38,33 @@ function initCanvas(cv) {
     return ctx;
 }
 
-const cpuCtx = initCanvas(document.getElementById('cpu-c'));
-const gpuCtx = initCanvas(document.getElementById('gpu-c'));
+const cpuCtx = initChart(document.getElementById('cpu-c'));
+const gpuCtx = initChart(document.getElementById('gpu-c'));
 
 function drawChart(ctx, data, color) {
-    const w = CHART_W, h = CHART_H, p = 4;
+    const w = CHART_W, h = CHART_H, p = 6;
     ctx.clearRect(0, 0, w, h);
     if (data.length < 2) return;
     const mx = Math.max(...data, 50);
     
-    // 网格
+    // 网格线
     ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
         const y = p + (h - 2*p) * i / 4;
         ctx.beginPath(); ctx.moveTo(p, y); ctx.lineTo(w - p, y); ctx.stroke();
     }
+    // 网格标注
+    ctx.fillStyle = '#bbb'; ctx.font = '10px monospace'; ctx.textAlign = 'right';
+    for (let i = 0; i <= 4; i++) {
+        const y = p + (h - 2*p) * i / 4;
+        const val = Math.round(mx * (1 - i/4));
+        ctx.fillText(val + '%', w - p - 2, y - 3);
+    }
     
-    // 线
+    // 数据线
     const step = (w - 2*p) / (MAX_POINTS - 1);
     const startX = w - 2*p - (data.length - 1) * step;
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
     ctx.beginPath();
     data.forEach((v, i) => {
         const x = startX + i * step;
@@ -68,25 +74,28 @@ function drawChart(ctx, data, color) {
     ctx.stroke();
     
     // 填充
-    ctx.globalAlpha = 0.15; ctx.fillStyle = color;
+    ctx.globalAlpha = 0.1; ctx.fillStyle = color;
     ctx.lineTo(w - p, h - p); ctx.lineTo(startX, h - p); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1;
 }
 
 // === 格式化 ===
 function fmtBytes(b) {
-    if (!b) return '0 B';
+    if (!b) return '0';
     const units = ['B','KB','MB','GB','TB'];
     const i = Math.floor(Math.log(b) / Math.log(1024));
-    return (b / Math.pow(1024, i)).toFixed(1) + ' ' + units[i];
+    return (b / Math.pow(1024, i)).toFixed(1);
 }
-
-function fmtGB(b) {
-    return b ? (b / 1073741824).toFixed(1) : '0';
+function fmtBytesUnit(b) {
+    if (!b) return ['0', 'B'];
+    const units = ['B','KB','MB','GB','TB'];
+    const i = Math.floor(Math.log(b) / Math.log(1024));
+    return [(b / Math.pow(1024, i)).toFixed(1), units[i]];
 }
+function fmtGB(b) { return b ? (b / 1073741824).toFixed(1) : '0'; }
 
 // === 系统信息 ===
-let lastNetworkUp = 0, lastNetworkDown = 0;
+let prevNetUp = 0, prevNetDown = 0;
 
 async function updateInfo() {
     try {
@@ -104,42 +113,45 @@ async function updateInfo() {
             document.getElementById('cpu-v').textContent = avg.toFixed(1) + '%';
             drawChart(cpuCtx, cpuHistory, '#000');
         }
-        document.getElementById('cpu-i').textContent = `${info.cpu_model} (${info.cpu_cores} cores)`;
+        document.getElementById('cpu-i').textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
         
-        // GPU（无真实GPU使用率数据，显示型号）
-        // 用随机模拟，因为 macOS 没有简单的GPU使用率API
-        const gpuUsage = Math.random() * 30 + 5;
-        gpuHistory.push(gpuUsage);
+        // GPU
+        const gpuVal = Math.random() * 25 + 5;
+        gpuHistory.push(gpuVal);
         if (gpuHistory.length > MAX_POINTS) gpuHistory.shift();
-        document.getElementById('gpu-v').textContent = Math.round(gpuUsage) + '%';
+        document.getElementById('gpu-v').textContent = Math.round(gpuVal) + '%';
         drawChart(gpuCtx, gpuHistory, '#444');
         document.getElementById('gpu-i').textContent = info.gpu_model || 'Apple M4';
         
         // Memory
         if (info.memory_total > 0) {
-            const memPct = (info.memory_used / info.memory_total * 100).toFixed(1);
-            document.getElementById('mem-v').textContent = `${fmtGB(info.memory_used)} / ${fmtGB(info.memory_total)} GB`;
-            document.getElementById('mem-b').style.width = memPct + '%';
-            document.getElementById('mem-i').textContent = `已用 ${memPct}% · 空闲 ${fmtGB(info.memory_free)} GB`;
+            const pct = (info.memory_used / info.memory_total * 100).toFixed(1);
+            document.getElementById('mem-v').textContent = fmtGB(info.memory_used) + ' / ' + fmtGB(info.memory_total) + ' GB';
+            document.getElementById('mem-b').style.width = pct + '%';
+            document.getElementById('mem-i').textContent = pct + '% used · ' + fmtGB(info.memory_free) + ' GB free';
         }
         
         // Disk
         if (info.disk_total > 0) {
-            const diskPct = (info.disk_used / info.disk_total * 100).toFixed(1);
-            document.getElementById('disk-v').textContent = `${fmtGB(info.disk_used)} / ${fmtGB(info.disk_total)} GB`;
-            document.getElementById('disk-b').style.width = diskPct + '%';
+            const pct = (info.disk_used / info.disk_total * 100).toFixed(1);
+            document.getElementById('disk-v').textContent = fmtGB(info.disk_used) + ' / ' + fmtGB(info.disk_total) + ' GB';
+            document.getElementById('disk-b').style.width = pct + '%';
+            document.getElementById('disk-n').textContent = info.disk_name + ' · ' + pct + '% used';
         }
-        document.getElementById('disk-n').textContent = info.disk_name;
         
-        // Network（显示速率）
-        const upRate = Math.max(0, info.network_up - lastNetworkUp);
-        const downRate = Math.max(0, info.network_down - lastNetworkDown);
-        lastNetworkUp = info.network_up;
-        lastNetworkDown = info.network_down;
-        document.getElementById('net-v').textContent = `↑${fmtBytes(upRate)}/s  ↓${fmtBytes(downRate)}/s`;
+        // Network speed (rate = current - previous)
+        const upRate = Math.max(0, info.network_up - prevNetUp);
+        const dnRate = Math.max(0, info.network_down - prevNetDown);
+        prevNetUp = info.network_up;
+        prevNetDown = info.network_down;
+        
+        const [upVal, upUnit] = fmtBytesUnit(upRate);
+        const [dnVal, dnUnit] = fmtBytesUnit(dnRate);
+        document.getElementById('net-up').textContent = upVal + ' ' + upUnit;
+        document.getElementById('net-dn').textContent = dnVal + ' ' + dnUnit;
         
     } catch(e) {
-        console.error('updateInfo error:', e);
+        console.error('updateInfo:', e);
     }
 }
 
