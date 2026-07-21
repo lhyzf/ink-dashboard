@@ -13,7 +13,6 @@
             overflow: hidden;
         }
         
-        /* 画布：固定1280x720，所有内部元素用固定像素 */
         #canvas {
             position: relative;
             width: 1280px; height: 720px;
@@ -22,7 +21,6 @@
             font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
         }
         
-        /* 左侧时间区域 - 固定位置 */
         .time-box {
             position: absolute;
             left: 40px; top: 50%;
@@ -34,47 +32,42 @@
         .time-box .date { font-size: 26px; color: #333; margin-top: 8px; }
         .time-box .weekday { font-size: 20px; color: #666; margin-top: 4px; }
         
-        /* CPU图表 - 固定位置和尺寸 */
         .cpu-box {
             position: absolute;
             left: 400px; top: 40px;
-            width: 420px; height: 300px;
+            width: 420px; height: 310px;
             background: #f5f5f5;
             border-radius: 8px;
             padding: 14px 16px;
         }
         
-        /* GPU图表 - 固定位置和尺寸 */
         .gpu-box {
             position: absolute;
             right: 40px; top: 40px;
-            width: 420px; height: 300px;
+            width: 420px; height: 310px;
             background: #f5f5f5;
             border-radius: 8px;
             padding: 14px 16px;
         }
         
-        /* DISK面板 - 固定位置和尺寸 */
         .disk-box {
             position: absolute;
             left: 400px; bottom: 40px;
-            width: 420px; height: 120px;
+            width: 420px; height: 150px;
             background: #f5f5f5;
             border-radius: 8px;
             padding: 14px 18px;
         }
         
-        /* NET面板 - 固定位置和尺寸 */
         .net-box {
             position: absolute;
             right: 40px; bottom: 40px;
-            width: 420px; height: 120px;
+            width: 420px; height: 150px;
             background: #f5f5f5;
             border-radius: 8px;
             padding: 14px 18px;
         }
         
-        /* 通用组件 */
         .box-title {
             font-size: 15px;
             font-weight: 700;
@@ -95,22 +88,22 @@
         
         canvas {
             width: 100%;
-            height: 180px;
+            height: 200px;
             margin-top: 8px;
         }
         
         .bar-track {
             width: 100%;
-            height: 10px;
+            height: 12px;
             background: #e0e0e0;
-            border-radius: 5px;
-            margin: 10px 0;
+            border-radius: 6px;
+            margin: 12px 0;
         }
         
         .bar-fill {
             height: 100%;
             background: #000;
-            border-radius: 5px;
+            border-radius: 6px;
             width: 0%;
             transition: width 0.3s;
         }
@@ -119,14 +112,12 @@
 <body>
     <div id="canvas-wrapper">
         <div id="canvas">
-            <!-- 时间 -->
             <div class="time-box">
                 <div class="time" id="time">00:00:00</div>
                 <div class="date" id="date">2025-01-01</div>
                 <div class="weekday" id="weekday">星期三</div>
             </div>
             
-            <!-- CPU -->
             <div class="cpu-box">
                 <div class="box-title">CPU</div>
                 <div class="box-value" id="cpu-v">0%</div>
@@ -134,7 +125,6 @@
                 <div class="box-info" id="cpu-i">Apple M4 (10 cores)</div>
             </div>
             
-            <!-- GPU -->
             <div class="gpu-box">
                 <div class="box-title">GPU</div>
                 <div class="box-value" id="gpu-v">--</div>
@@ -142,7 +132,6 @@
                 <div class="box-info" id="gpu-i">Apple M4</div>
             </div>
             
-            <!-- DISK -->
             <div class="disk-box">
                 <div class="box-title">DISK</div>
                 <div class="box-value" id="disk-v">-- / -- GB</div>
@@ -150,7 +139,6 @@
                 <div class="box-info" id="disk-n">Macintosh HD</div>
             </div>
             
-            <!-- NET -->
             <div class="net-box">
                 <div class="box-title">NET</div>
                 <div class="box-value" id="net-v">↑0 ↓0 KB/s</div>
