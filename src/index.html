@@ -12,135 +12,152 @@
             font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
         }
         
-        /* 主容器：占满整个窗口 */
-        #app {
-            width: 100%; height: 100%;
-            display: flex;
-            padding: 3vh 3vw;
-            gap: 3vw;
+        #canvas-wrapper {
+            width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden;
         }
         
-        /* 左侧时间 */
-        .left {
-            width: 30%;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 1.5vh;
+        /* 画布：固定1280x720，整体缩放 */
+        #canvas {
+            width: 1280px; height: 720px;
+            background: #fff;
+            position: relative;
+            transform-origin: center center;
         }
         
-        .time { 
-            font-size: clamp(48px, 10vw, 80px); 
-            font-weight: 700; 
-            letter-spacing: 2px; 
-            line-height: 1; 
-        }
-        .date { font-size: clamp(18px, 3vw, 26px); color: #333; }
-        .weekday { font-size: clamp(14px, 2.2vw, 20px); color: #666; }
-        
-        /* 右侧内容 */
-        .right {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 2vh;
+        /* 左侧时间 - 固定位置 */
+        .time-box {
+            position: absolute;
+            left: 40px; top: 50%;
+            transform: translateY(-50%);
+            width: 320px;
         }
         
-        /* 图表区 */
-        .charts {
-            flex: 1;
-            display: flex;
-            gap: 2vw;
-        }
+        .time { font-size: 78px; font-weight: 700; letter-spacing: 3px; line-height: 1; }
+        .date { font-size: 26px; color: #333; margin-top: 8px; }
+        .weekday { font-size: 20px; color: #666; margin-top: 4px; }
         
-        .chart {
-            flex: 1;
+        /* CPU图表 - 固定位置和尺寸 */
+        .cpu-box {
+            position: absolute;
+            left: 400px; top: 40px;
+            width: 420px; height: 290px;
             background: #f5f5f5;
             border-radius: 8px;
-            padding: 1.5vh 1.5vw;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
+            padding: 12px 14px;
+            overflow: hidden;
         }
         
-        .chart-hd {
-            display: flex;
-            justify-content: space-between;
-            font-size: clamp(12px, 1.8vw, 16px);
+        /* GPU图表 - 固定位置和尺寸 */
+        .gpu-box {
+            position: absolute;
+            right: 40px; top: 40px;
+            width: 420px; height: 290px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 12px 14px;
+            overflow: hidden;
+        }
+        
+        /* DISK面板 - 固定位置和尺寸 */
+        .disk-box {
+            position: absolute;
+            left: 400px; bottom: 40px;
+            width: 420px; height: 110px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 10px 14px;
+            overflow: hidden;
+        }
+        
+        /* NET面板 - 固定位置和尺寸 */
+        .net-box {
+            position: absolute;
+            right: 40px; bottom: 40px;
+            width: 420px; height: 110px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 10px 14px;
+            overflow: hidden;
+        }
+        
+        /* 通用组件 */
+        .box-title {
+            font-size: 14px;
             font-weight: 700;
-            flex-shrink: 0;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
         }
         
-        .chart canvas {
-            flex: 1;
+        .box-value {
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .box-info {
+            font-size: 10px;
+            color: #888;
+            margin-top: 4px;
+        }
+        
+        canvas {
             width: 100%;
-            min-height: 0;
+            height: 160px;
+            margin-top: 6px;
         }
         
-        .chart-ft { 
-            font-size: clamp(9px, 1.2vw, 12px); 
-            color: #888; 
-            margin-top: 0.5vh;
-            flex-shrink: 0;
+        .bar-track {
+            width: 100%;
+            height: 10px;
+            background: #e0e0e0;
+            border-radius: 5px;
+            margin: 8px 0;
         }
         
-        /* 统计区 */
-        .stats {
-            height: 18%;
-            display: flex;
-            gap: 2vw;
+        .bar-fill {
+            height: 100%;
+            background: #000;
+            border-radius: 5px;
+            width: 0%;
+            transition: width 0.3s;
         }
-        
-        .stat {
-            flex: 1;
-            background: #f5f5f5;
-            border-radius: 8px;
-            padding: 1.2vh 1.5vw;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-        
-        .stat-t { font-size: clamp(11px, 1.5vw, 14px); font-weight: 700; letter-spacing: 1px; }
-        .stat-v { font-size: clamp(14px, 2vw, 18px); font-weight: 600; }
-        .stat-s { font-size: clamp(9px, 1.2vw, 11px); color: #888; }
-        
-        .bar { width: 100%; height: clamp(6px, 1vh, 10px); background: #e0e0e0; border-radius: 3px; margin: 0.8vh 0; }
-        .bar-f { height: 100%; background: #000; border-radius: 3px; width: 0%; transition: width 0.3s; }
     </style>
 </head>
 <body>
-    <div id="app">
-        <div class="left">
-            <div class="time" id="time">00:00:00</div>
-            <div class="date" id="date">2025-01-01</div>
-            <div class="weekday" id="weekday">星期三</div>
-        </div>
-        <div class="right">
-            <div class="charts">
-                <div class="chart">
-                    <div class="chart-hd"><span>CPU</span><span id="cpu-v">0%</span></div>
-                    <canvas id="cpu-c"></canvas>
-                    <div class="chart-ft" id="cpu-i">Apple M4</div>
-                </div>
-                <div class="chart">
-                    <div class="chart-hd"><span>GPU</span><span id="gpu-v">--</span></div>
-                    <canvas id="gpu-c"></canvas>
-                    <div class="chart-ft" id="gpu-i">Apple M4</div>
-                </div>
+    <div id="canvas-wrapper">
+        <div id="canvas">
+            <div class="time-box">
+                <div class="time" id="time">00:00:00</div>
+                <div class="date" id="date">2025-01-01</div>
+                <div class="weekday" id="weekday">星期三</div>
             </div>
-            <div class="stats">
-                <div class="stat">
-                    <div class="stat-t">DISK</div>
-                    <div class="stat-v" id="disk-v">-- / -- GB</div>
-                    <div class="bar"><div class="bar-f" id="disk-b"></div></div>
-                    <div class="stat-s" id="disk-n">Macintosh HD</div>
-                </div>
-                <div class="stat">
-                    <div class="stat-t">NET</div>
-                    <div class="stat-v" id="net-v">↑0 ↓0 KB/s</div>
-                    <div class="stat-s" id="net-n">Wi-Fi</div>
-                </div>
+            
+            <div class="cpu-box">
+                <div class="box-title">CPU</div>
+                <div class="box-value" id="cpu-v">0%</div>
+                <canvas id="cpu-c"></canvas>
+                <div class="box-info" id="cpu-i">Apple M4 (10 cores)</div>
+            </div>
+            
+            <div class="gpu-box">
+                <div class="box-title">GPU</div>
+                <div class="box-value" id="gpu-v">--</div>
+                <canvas id="gpu-c"></canvas>
+                <div class="box-info" id="gpu-i">Apple M4</div>
+            </div>
+            
+            <div class="disk-box">
+                <div class="box-title">DISK</div>
+                <div class="box-value" id="disk-v">-- / -- GB</div>
+                <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
+                <div class="box-info" id="disk-n">Macintosh HD</div>
+            </div>
+            
+            <div class="net-box">
+                <div class="box-title">NET</div>
+                <div class="box-value" id="net-v">↑0 ↓0 KB/s</div>
+                <div class="box-info" id="net-n">Wi-Fi</div>
             </div>
         </div>
     </div>

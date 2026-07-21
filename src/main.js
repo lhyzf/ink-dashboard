@@ -1,3 +1,14 @@
+// 画布缩放
+const DW = 1280, DH = 720;
+function scale() {
+    const c = document.getElementById('canvas');
+    if (!c) return;
+    const s = Math.min(innerWidth / DW, innerHeight / DH);
+    c.style.transform = `scale(${s})`;
+}
+scale();
+addEventListener('resize', scale);
+
 // 时间
 const WD = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const pz = n => String(n).padStart(2, '0');
