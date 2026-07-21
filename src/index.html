@@ -7,60 +7,66 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- 画布容器：固定设计尺寸1280x720，通过JS计算缩放比例 -->
     <div id="canvas">
-        <!-- 左侧：时间日期 -->
-        <div class="panel panel-left">
-            <div class="time" id="time">00:00:00</div>
-            <div class="date" id="date">2025-01-01</div>
-            <div class="weekday" id="weekday">星期三</div>
+        <!-- 上半部分：时间日期 + 系统概览 -->
+        <div class="top-section">
+            <!-- 左上：时间日期 -->
+            <div class="datetime-section">
+                <div class="time" id="time">00:00:00</div>
+                <div class="date-row">
+                    <span class="date" id="date">2025-01-01</span>
+                    <span class="weekday" id="weekday">星期三</span>
+                </div>
+            </div>
+            
+            <!-- 右上：CPU/GPU折线图 -->
+            <div class="charts-section">
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <span class="chart-title">CPU</span>
+                        <span class="chart-value" id="cpu-value">0%</span>
+                    </div>
+                    <canvas id="cpu-chart" width="280" height="80"></canvas>
+                    <div class="chart-info" id="cpu-info">Apple M4 (10 cores)</div>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <span class="chart-title">GPU</span>
+                        <span class="chart-value" id="gpu-value">--</span>
+                    </div>
+                    <canvas id="gpu-chart" width="280" height="80"></canvas>
+                    <div class="chart-info" id="gpu-info">Apple M4</div>
+                </div>
+            </div>
         </div>
-
-        <!-- 右侧：系统信息 -->
-        <div class="panel panel-right">
-            <!-- CPU -->
-            <div class="info-card">
-                <div class="info-header">
-                    <span class="info-icon">CPU</span>
-                    <span class="info-value" id="cpu-usage">--%</span>
+        
+        <!-- 下半部分：磁盘和网络 -->
+        <div class="bottom-section">
+            <div class="info-panel">
+                <div class="panel-header">DISK</div>
+                <div class="disk-info">
+                    <div class="disk-text">
+                        <span id="disk-usage">-- / -- GB</span>
+                        <span class="disk-name" id="disk-name">Macintosh HD</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="disk-bar" style="width: 0%"></div>
+                    </div>
                 </div>
-                <div class="progress-bar">
-                    <div class="progress-fill" id="cpu-bar" style="width: 0%"></div>
-                </div>
-                <div class="info-detail" id="cpu-detail">加载中...</div>
             </div>
-
-            <!-- GPU -->
-            <div class="info-card">
-                <div class="info-header">
-                    <span class="info-icon">GPU</span>
-                    <span class="info-value" id="gpu-usage">--</span>
+            <div class="info-panel">
+                <div class="panel-header">NET</div>
+                <div class="net-info">
+                    <div class="net-item">
+                        <span class="net-label">↑</span>
+                        <span class="net-value" id="net-up">0 KB/s</span>
+                    </div>
+                    <div class="net-item">
+                        <span class="net-label">↓</span>
+                        <span class="net-value" id="net-down">0 KB/s</span>
+                    </div>
+                    <div class="net-name" id="net-name">Wi-Fi</div>
                 </div>
-                <div class="progress-bar">
-                    <div class="progress-fill" id="gpu-bar" style="width: 0%"></div>
-                </div>
-                <div class="info-detail" id="gpu-detail">加载中...</div>
-            </div>
-
-            <!-- 磁盘 -->
-            <div class="info-card">
-                <div class="info-header">
-                    <span class="info-icon">DISK</span>
-                    <span class="info-value" id="disk-usage">-- / -- GB</span>
-                </div>
-                <div class="progress-bar">
-                    <div class="progress-fill" id="disk-bar" style="width: 0%"></div>
-                </div>
-                <div class="info-detail" id="disk-detail">加载中...</div>
-            </div>
-
-            <!-- 网络 -->
-            <div class="info-card">
-                <div class="info-header">
-                    <span class="info-icon">NET</span>
-                    <span class="info-value" id="net-speed">↑-- ↓-- KB/s</span>
-                </div>
-                <div class="info-detail" id="net-detail">加载中...</div>
             </div>
         </div>
     </div>

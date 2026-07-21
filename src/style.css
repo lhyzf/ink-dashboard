@@ -1,4 +1,3 @@
-/* 基础样式重置 */
 * {
     margin: 0;
     padding: 0;
@@ -9,125 +8,193 @@ html, body {
     width: 100vw;
     height: 100vh;
     background: #ffffff;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Mono", "Menlo", monospace;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
     overflow: hidden;
     display: flex;
     justify-content: center;
     align-items: center;
 }
 
-/* 画布：固定设计分辨率 1280x720 (16:9) */
 #canvas {
     width: 1280px;
     height: 720px;
     background: #ffffff;
     display: flex;
-    padding: 50px;
-    gap: 60px;
-    /* transform 由 JS 根据窗口大小动态计算 */
+    flex-direction: column;
+    padding: 40px 50px;
+    gap: 30px;
     transform-origin: center center;
 }
 
-/* 面板布局 */
-.panel {
+/* 上半部分 */
+.top-section {
     display: flex;
-    flex-direction: column;
-}
-
-.panel-left {
-    width: 350px;
-    flex-shrink: 0;
-    justify-content: center;
-    gap: 24px;
-}
-
-.panel-right {
+    gap: 50px;
     flex: 1;
+}
+
+/* 时间日期区域 */
+.datetime-section {
+    flex: 0 0 380px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 20px;
+    gap: 12px;
 }
 
-/* 时间显示 - 固定字体大小 */
 .time {
-    font-size: 96px;
+    font-size: 88px;
     font-weight: 700;
     color: #000000;
-    letter-spacing: 4px;
+    letter-spacing: 6px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
-/* 日期显示 */
+.date-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+}
+
 .date {
-    font-size: 36px;
+    font-size: 32px;
     font-weight: 500;
     color: #333333;
-    letter-spacing: 2px;
 }
 
-/* 星期显示 */
 .weekday {
-    font-size: 28px;
-    font-weight: 400;
+    font-size: 24px;
     color: #666666;
-    letter-spacing: 1px;
 }
 
-/* 信息卡片 */
-.info-card {
-    background: #f5f5f5;
-    border: 2px solid #e0e0e0;
+/* 折线图区域 */
+.charts-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 24px;
+}
+
+.chart-container {
+    background: #f8f8f8;
     border-radius: 8px;
-    padding: 16px 20px;
+    padding: 14px 18px;
 }
 
-/* 信息头部 */
-.info-header {
+.chart-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
-.info-icon {
-    font-size: 18px;
+.chart-title {
+    font-size: 16px;
     font-weight: 700;
     color: #000000;
     letter-spacing: 2px;
 }
 
-.info-value {
-    font-size: 24px;
+.chart-value {
+    font-size: 22px;
     font-weight: 600;
     color: #000000;
     font-variant-numeric: tabular-nums;
 }
 
-/* 进度条 */
+.chart-info {
+    font-size: 12px;
+    color: #888888;
+    margin-top: 6px;
+}
+
+/* 下半部分 */
+.bottom-section {
+    display: flex;
+    gap: 30px;
+    flex: 0 0 140px;
+}
+
+.info-panel {
+    flex: 1;
+    background: #f8f8f8;
+    border-radius: 8px;
+    padding: 16px 20px;
+}
+
+.panel-header {
+    font-size: 16px;
+    font-weight: 700;
+    color: #000000;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+
+/* 磁盘 */
+.disk-info {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.disk-text {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 18px;
+    color: #333333;
+}
+
+.disk-name {
+    font-size: 13px;
+    color: #888888;
+}
+
 .progress-bar {
     width: 100%;
-    height: 12px;
+    height: 14px;
     background: #e0e0e0;
-    border-radius: 6px;
+    border-radius: 7px;
     overflow: hidden;
-    margin-bottom: 8px;
 }
 
 .progress-fill {
     height: 100%;
     background: #000000;
-    border-radius: 6px;
+    border-radius: 7px;
     transition: width 0.3s ease;
 }
 
-/* 详细信息 */
-.info-detail {
-    font-size: 14px;
+/* 网络 */
+.net-info {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+}
+
+.net-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.net-label {
+    font-size: 18px;
+    color: #666666;
+}
+
+.net-value {
+    font-size: 18px;
+    font-weight: 500;
+    color: #333333;
+    font-variant-numeric: tabular-nums;
+}
+
+.net-name {
+    font-size: 13px;
     color: #888888;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    margin-left: auto;
 }
