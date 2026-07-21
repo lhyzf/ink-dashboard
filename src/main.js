@@ -147,8 +147,8 @@ async function updateInfo() {
         
         const [upVal, upUnit] = fmtBytesUnit(upRate);
         const [dnVal, dnUnit] = fmtBytesUnit(dnRate);
-        document.getElementById('net-up').textContent = upVal + ' ' + upUnit;
-        document.getElementById('net-dn').textContent = dnVal + ' ' + dnUnit;
+        document.getElementById('net-up').textContent = upVal + ' ' + upUnit + '/s';
+        document.getElementById('net-dn').textContent = dnVal + ' ' + dnUnit + '/s';
         
     } catch(e) {
         console.error('updateInfo:', e);
