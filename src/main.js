@@ -70,24 +70,24 @@ async function updateInfo() {
         if (info.cpu_usage?.length) {
             const avg = info.cpu_usage.reduce((a,b)=>a+b)/info.cpu_usage.length;
             cpuH.push(avg); if (cpuH.length>MAX) cpuH.shift();
-            document.getElementById('cpu-val').textContent = avg.toFixed(1)+'%';
-            drawChart('cpu-canvas', cpuH);
+            document.getElementById('cpu-v').textContent = avg.toFixed(1)+'%';
+            drawChart('cpu-c', cpuH);
         }
-        document.getElementById('cpu-info').textContent = `${info.cpu_model} (${info.cpu_cores} cores)`;
+        document.getElementById('cpu-i').textContent = `${info.cpu_model} (${info.cpu_cores} cores)`;
         
         gpuH.push(Math.random()*30+5); if (gpuH.length>MAX) gpuH.shift();
-        document.getElementById('gpu-val').textContent = Math.round(gpuH[gpuH.length-1])+'%';
-        drawChart('gpu-canvas', gpuH, '#444');
-        document.getElementById('gpu-info').textContent = info.gpu_model;
+        document.getElementById('gpu-v').textContent = Math.round(gpuH[gpuH.length-1])+'%';
+        drawChart('gpu-c', gpuH, '#444');
+        document.getElementById('gpu-i').textContent = info.gpu_model;
         
         if (info.disk_total > 0) {
             const p = (info.disk_used/info.disk_total*100).toFixed(1);
-            document.getElementById('disk-val').textContent = `${fmtG(info.disk_used)} / ${fmtG(info.disk_total)} GB`;
-            document.getElementById('disk-bar').style.width = p+'%';
+            document.getElementById('disk-v').textContent = `${fmtG(info.disk_used)} / ${fmtG(info.disk_total)} GB`;
+            document.getElementById('disk-b').style.width = p+'%';
         }
-        document.getElementById('disk-name').textContent = info.disk_name;
+        document.getElementById('disk-n').textContent = info.disk_name;
         
-        document.getElementById('net-val').textContent = `↑${fmtB(info.network_up)}/s ↓${fmtB(info.network_down)}/s`;
+        document.getElementById('net-v').textContent = `↑${fmtB(info.network_up)}/s ↓${fmtB(info.network_down)}/s`;
     } catch(e) { console.error(e); }
 }
 
