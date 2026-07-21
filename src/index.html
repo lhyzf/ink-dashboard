@@ -2,69 +2,137 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ink Dashboard</title>
-    <link rel="stylesheet" href="style.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100vw; height: 100vh; overflow: hidden; background: #fff; }
+        
+        #canvas-wrapper {
+            width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+        }
+        
+        #canvas {
+            width: 1280px; height: 720px;
+            background: #fff;
+            display: flex;
+            gap: 32px;
+            padding: 36px;
+            transform-origin: center center;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
+        }
+        
+        /* 左侧时间 */
+        .left {
+            width: 380px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .time { font-size: 82px; font-weight: 700; letter-spacing: 3px; line-height: 1; }
+        .date { font-size: 26px; color: #333; }
+        .weekday { font-size: 20px; color: #666; }
+        
+        /* 右侧内容 */
+        .right {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        /* 图表区 */
+        .charts {
+            flex: 1;
+            display: flex;
+            gap: 16px;
+        }
+        
+        .chart {
+            flex: 1;
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chart-hd {
+            display: flex;
+            justify-content: space-between;
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        
+        .chart canvas { flex: 1; width: 100%; }
+        .chart-ft { font-size: 11px; color: #888; margin-top: 4px; }
+        
+        /* 统计区 */
+        .stats {
+            height: 120px;
+            display: flex;
+            gap: 16px;
+        }
+        
+        .stat {
+            flex: 1;
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        
+        .stat-t { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+        .stat-v { font-size: 18px; font-weight: 600; }
+        .stat-s { font-size: 11px; color: #888; }
+        
+        .bar { width: 100%; height: 10px; background: #e0e0e0; border-radius: 5px; margin: 6px 0; }
+        .bar-f { height: 100%; background: #000; border-radius: 5px; width: 0%; transition: width 0.3s; }
+    </style>
 </head>
 <body>
     <div id="canvas-wrapper">
         <div id="canvas">
-            <!-- 左侧：时间日期 -->
-            <div class="left-panel">
+            <div class="left">
                 <div class="time" id="time">00:00:00</div>
                 <div class="date" id="date">2025-01-01</div>
                 <div class="weekday" id="weekday">星期三</div>
             </div>
-            
-            <!-- 右侧：全部内容 -->
-            <div class="right-panel">
-                <!-- 上行：CPU + GPU 图表 -->
-                <div class="charts-row">
-                    <div class="chart-box">
-                        <div class="chart-header">
-                            <span>CPU</span>
-                            <span id="cpu-value">0%</span>
-                        </div>
-                        <canvas id="cpu-chart"></canvas>
-                        <div class="chart-info" id="cpu-info">Apple M4</div>
+            <div class="right">
+                <div class="charts">
+                    <div class="chart">
+                        <div class="chart-hd"><span>CPU</span><span id="cpu-v">0%</span></div>
+                        <canvas id="cpu-c"></canvas>
+                        <div class="chart-ft" id="cpu-i">Apple M4</div>
                     </div>
-                    <div class="chart-box">
-                        <div class="chart-header">
-                            <span>GPU</span>
-                            <span id="gpu-value">--</span>
-                        </div>
-                        <canvas id="gpu-chart"></canvas>
-                        <div class="chart-info" id="gpu-info">Apple M4</div>
+                    <div class="chart">
+                        <div class="chart-hd"><span>GPU</span><span id="gpu-v">--</span></div>
+                        <canvas id="gpu-c"></canvas>
+                        <div class="chart-ft" id="gpu-i">Apple M4</div>
                     </div>
                 </div>
-                
-                <!-- 下行：DISK + NET -->
-                <div class="stats-row">
-                    <div class="stat-box">
-                        <div class="stat-title">DISK</div>
-                        <div class="stat-value" id="disk-usage">-- / -- GB</div>
-                        <div class="progress-track">
-                            <div class="progress-fill" id="disk-bar"></div>
-                        </div>
-                        <div class="stat-info" id="disk-name">Macintosh HD</div>
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-t">DISK</div>
+                        <div class="stat-v" id="disk-v">-- / -- GB</div>
+                        <div class="bar"><div class="bar-f" id="disk-b"></div></div>
+                        <div class="stat-s" id="disk-n">Macintosh HD</div>
                     </div>
-                    <div class="stat-box">
-                        <div class="stat-title">NET</div>
-                        <div class="stat-row">
-                            <span class="stat-label">↑</span>
-                            <span class="stat-value" id="net-up">0 KB/s</span>
-                        </div>
-                        <div class="stat-row">
-                            <span class="stat-label">↓</span>
-                            <span class="stat-value" id="net-down">0 KB/s</span>
-                        </div>
-                        <div class="stat-info" id="net-name">Wi-Fi</div>
+                    <div class="stat">
+                        <div class="stat-t">NET</div>
+                        <div class="stat-v" id="net-v">↑0 ↓0 KB/s</div>
+                        <div class="stat-s" id="net-n">Wi-Fi</div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-
     <script src="main.js"></script>
 </body>
 </html>
