@@ -12,18 +12,16 @@
             font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
         }
         
-        #canvas-wrapper {
-            width: 100vw; height: 100vh;
-            display: flex; justify-content: center; align-items: center;
-            overflow: hidden;
-        }
-        
-        /* 画布：固定1280x720，整体缩放 */
+        /* 画布：固定1280x720，居中+整体缩放 */
         #canvas {
-            width: 1280px; height: 720px;
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            width: 1280px;
+            height: 720px;
             background: #fff;
-            position: relative;
             transform-origin: center center;
+            /* JS 设置 transform: translate(-50%, -50%) scale(s) */
         }
         
         /* 左侧时间 - 固定位置 */
@@ -60,10 +58,21 @@
             overflow: hidden;
         }
         
+        /* MEM面板 - 固定位置和尺寸 */
+        .mem-box {
+            position: absolute;
+            left: 400px; top: 350px;
+            width: 420px; height: 110px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 10px 14px;
+            overflow: hidden;
+        }
+        
         /* DISK面板 - 固定位置和尺寸 */
         .disk-box {
             position: absolute;
-            left: 400px; bottom: 40px;
+            right: 40px; top: 350px;
             width: 420px; height: 110px;
             background: #f5f5f5;
             border-radius: 8px;
@@ -74,8 +83,8 @@
         /* NET面板 - 固定位置和尺寸 */
         .net-box {
             position: absolute;
-            right: 40px; bottom: 40px;
-            width: 420px; height: 110px;
+            left: 400px; bottom: 40px;
+            width: 880px; height: 110px;
             background: #f5f5f5;
             border-radius: 8px;
             padding: 10px 14px;
@@ -101,8 +110,9 @@
             margin-top: 4px;
         }
         
-        canvas {
-            width: 100%;
+        .chart-canvas {
+            display: block;
+            width: 392px;
             height: 160px;
             margin-top: 6px;
         }
@@ -125,40 +135,45 @@
     </style>
 </head>
 <body>
-    <div id="canvas-wrapper">
-        <div id="canvas">
-            <div class="time-box">
-                <div class="time" id="time">00:00:00</div>
-                <div class="date" id="date">2025-01-01</div>
-                <div class="weekday" id="weekday">星期三</div>
-            </div>
-            
-            <div class="cpu-box">
-                <div class="box-title">CPU</div>
-                <div class="box-value" id="cpu-v">0%</div>
-                <canvas id="cpu-c"></canvas>
-                <div class="box-info" id="cpu-i">Apple M4 (10 cores)</div>
-            </div>
-            
-            <div class="gpu-box">
-                <div class="box-title">GPU</div>
-                <div class="box-value" id="gpu-v">--</div>
-                <canvas id="gpu-c"></canvas>
-                <div class="box-info" id="gpu-i">Apple M4</div>
-            </div>
-            
-            <div class="disk-box">
-                <div class="box-title">DISK</div>
-                <div class="box-value" id="disk-v">-- / -- GB</div>
-                <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
-                <div class="box-info" id="disk-n">Macintosh HD</div>
-            </div>
-            
-            <div class="net-box">
-                <div class="box-title">NET</div>
-                <div class="box-value" id="net-v">↑0 ↓0 KB/s</div>
-                <div class="box-info" id="net-n">Wi-Fi</div>
-            </div>
+    <div id="canvas">
+        <div class="time-box">
+            <div class="time" id="time">00:00:00</div>
+            <div class="date" id="date">2025-01-01</div>
+            <div class="weekday" id="weekday">星期三</div>
+        </div>
+        
+        <div class="cpu-box">
+            <div class="box-title">CPU</div>
+            <div class="box-value" id="cpu-v">0%</div>
+            <canvas class="chart-canvas" id="cpu-c"></canvas>
+            <div class="box-info" id="cpu-i">--</div>
+        </div>
+        
+        <div class="gpu-box">
+            <div class="box-title">GPU</div>
+            <div class="box-value" id="gpu-v">--</div>
+            <canvas class="chart-canvas" id="gpu-c"></canvas>
+            <div class="box-info" id="gpu-i">--</div>
+        </div>
+        
+        <div class="mem-box">
+            <div class="box-title">MEMORY</div>
+            <div class="box-value" id="mem-v">-- / -- GB</div>
+            <div class="bar-track"><div class="bar-fill" id="mem-b"></div></div>
+            <div class="box-info" id="mem-i">--</div>
+        </div>
+        
+        <div class="disk-box">
+            <div class="box-title">DISK</div>
+            <div class="box-value" id="disk-v">-- / -- GB</div>
+            <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
+            <div class="box-info" id="disk-n">--</div>
+        </div>
+        
+        <div class="net-box">
+            <div class="box-title">NETWORK</div>
+            <div class="box-value" id="net-v">↑0 ↓0 KB/s</div>
+            <div class="box-info" id="net-n">--</div>
         </div>
     </div>
     <script src="main.js"></script>
