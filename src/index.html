@@ -9,64 +9,56 @@
 <body>
     <div id="canvas-wrapper">
         <div id="canvas">
-            <!-- 上半部分：时间日期 + 系统概览 -->
-            <div class="top-section">
-                <!-- 左上：时间日期 -->
-                <div class="datetime-section">
-                    <div class="time" id="time">00:00:00</div>
-                    <div class="date-row">
-                        <span class="date" id="date">2025-01-01</span>
-                        <span class="weekday" id="weekday">星期三</span>
-                    </div>
-                </div>
-                
-                <!-- 右上：CPU/GPU折线图 -->
-                <div class="charts-section">
-                    <div class="chart-container">
+            <!-- 左侧：时间日期 -->
+            <div class="left-panel">
+                <div class="time" id="time">00:00:00</div>
+                <div class="date" id="date">2025-01-01</div>
+                <div class="weekday" id="weekday">星期三</div>
+            </div>
+            
+            <!-- 右侧：全部内容 -->
+            <div class="right-panel">
+                <!-- 上行：CPU + GPU 图表 -->
+                <div class="charts-row">
+                    <div class="chart-box">
                         <div class="chart-header">
-                            <span class="chart-title">CPU</span>
-                            <span class="chart-value" id="cpu-value">0%</span>
+                            <span>CPU</span>
+                            <span id="cpu-value">0%</span>
                         </div>
-                        <canvas id="cpu-chart" width="280" height="80"></canvas>
-                        <div class="chart-info" id="cpu-info">Apple M4 (10 cores)</div>
+                        <canvas id="cpu-chart"></canvas>
+                        <div class="chart-info" id="cpu-info">Apple M4</div>
                     </div>
-                    <div class="chart-container">
+                    <div class="chart-box">
                         <div class="chart-header">
-                            <span class="chart-title">GPU</span>
-                            <span class="chart-value" id="gpu-value">--</span>
+                            <span>GPU</span>
+                            <span id="gpu-value">--</span>
                         </div>
-                        <canvas id="gpu-chart" width="280" height="80"></canvas>
+                        <canvas id="gpu-chart"></canvas>
                         <div class="chart-info" id="gpu-info">Apple M4</div>
                     </div>
                 </div>
-            </div>
-            
-            <!-- 下半部分：磁盘和网络 -->
-            <div class="bottom-section">
-                <div class="info-panel">
-                    <div class="panel-header">DISK</div>
-                    <div class="disk-info">
-                        <div class="disk-text">
-                            <span id="disk-usage">-- / -- GB</span>
-                            <span class="disk-name" id="disk-name">Macintosh HD</span>
+                
+                <!-- 下行：DISK + NET -->
+                <div class="stats-row">
+                    <div class="stat-box">
+                        <div class="stat-title">DISK</div>
+                        <div class="stat-value" id="disk-usage">-- / -- GB</div>
+                        <div class="progress-track">
+                            <div class="progress-fill" id="disk-bar"></div>
                         </div>
-                        <div class="progress-bar">
-                            <div class="progress-fill" id="disk-bar" style="width: 0%"></div>
-                        </div>
+                        <div class="stat-info" id="disk-name">Macintosh HD</div>
                     </div>
-                </div>
-                <div class="info-panel">
-                    <div class="panel-header">NET</div>
-                    <div class="net-info">
-                        <div class="net-item">
-                            <span class="net-label">↑</span>
-                            <span class="net-value" id="net-up">0 KB/s</span>
+                    <div class="stat-box">
+                        <div class="stat-title">NET</div>
+                        <div class="stat-row">
+                            <span class="stat-label">↑</span>
+                            <span class="stat-value" id="net-up">0 KB/s</span>
                         </div>
-                        <div class="net-item">
-                            <span class="net-label">↓</span>
-                            <span class="net-value" id="net-down">0 KB/s</span>
+                        <div class="stat-row">
+                            <span class="stat-label">↓</span>
+                            <span class="stat-value" id="net-down">0 KB/s</span>
                         </div>
-                        <div class="net-name" id="net-name">Wi-Fi</div>
+                        <div class="stat-info" id="net-name">Wi-Fi</div>
                     </div>
                 </div>
             </div>
