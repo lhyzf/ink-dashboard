@@ -12,147 +12,133 @@
             font-family: -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
         }
         
-        /* 画布：固定1280x720，居中+整体缩放 */
         #canvas {
             position: fixed;
-            left: 50%;
-            top: 50%;
-            width: 1280px;
-            height: 720px;
+            left: 50%; top: 50%;
+            width: 1280px; height: 720px;
             background: #fff;
             transform-origin: center center;
         }
         
-        /* ===== 3×2 网格布局 =====
-         * 列: 30 | 390 | 25 | 390 | 25 | 390 | 30
-         * 行: 30 | 330 | 20 | 310 | 30
-         * Col1 x=30  Col2 x=445  Col3 x=860
-         * Row1 y=30  Row2 y=380
+        /* ===== 布局 =====
+         * 3列: 30 | 390 | 25 | 390 | 25 | 390 | 30
+         * 2行: 30 | 330 | 20 | 310 | 30
+         *
+         * Row1: [TIME 跨col1+col2] [GPU]
+         * Row2: [CPU] [MEM+DISK 叠放] [NET]
          */
         
         .panel {
             position: absolute;
             background: #f5f5f5;
             border-radius: 10px;
-            padding: 16px 18px;
             overflow: hidden;
         }
         
-        /* --- Row 1 --- */
-        
-        /* 时间日期 - 左上 */
+        /* --- 时间：跨两列 x=30 w=805 --- */
         .time-box {
             left: 30px; top: 30px;
-            width: 390px; height: 330px;
-            background: #111;
-            color: #fff;
+            width: 805px; height: 330px;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            align-items: center;
-            text-align: center;
+            padding-left: 60px;
         }
-        .time { font-size: 86px; font-weight: 700; letter-spacing: 4px; line-height: 1; }
-        .date { font-size: 28px; color: #aaa; margin-top: 12px; }
+        .time { font-size: 96px; font-weight: 700; letter-spacing: 6px; line-height: 1; }
+        .date { font-size: 30px; color: #333; margin-top: 14px; }
         .weekday { font-size: 22px; color: #777; margin-top: 6px; }
         
-        /* CPU - 中上 */
-        .cpu-box {
-            left: 445px; top: 30px;
-            width: 390px; height: 330px;
-        }
-        
-        /* GPU - 右上 */
+        /* --- GPU：右上 x=860 --- */
         .gpu-box {
             left: 860px; top: 30px;
             width: 390px; height: 330px;
+            padding: 16px 18px;
         }
         
-        /* --- Row 2 --- */
-        
-        /* MEMORY - 左下 */
-        .mem-box {
+        /* --- CPU：左下 x=30 --- */
+        .cpu-box {
             left: 30px; top: 380px;
             width: 390px; height: 310px;
+            padding: 16px 18px;
         }
         
-        /* DISK - 中下 */
-        .disk-box {
+        /* --- MEM+DISK：中共用 x=445 --- */
+        .mem-disk-box {
             left: 445px; top: 380px;
             width: 390px; height: 310px;
+            padding: 16px 18px;
+        }
+        .mem-disk-box .half {
+            height: 137px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .mem-disk-box .divider {
+            height: 1px;
+            background: #ddd;
+            margin: 0 0;
         }
         
-        /* NETWORK - 右下 */
+        /* --- NETWORK：右下 x=860 --- */
         .net-box {
             left: 860px; top: 380px;
             width: 390px; height: 310px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
         }
         
-        /* ===== 通用组件 ===== */
+        /* ===== 通用 ===== */
         .box-title {
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 700;
             letter-spacing: 2px;
-            color: #888;
-            margin-bottom: 8px;
+            color: #999;
+            margin-bottom: 6px;
         }
-        .mem-box .box-title,
-        .disk-box .box-title,
-        .net-box .box-title {
-            color: #666;
-        }
-        
         .box-value {
-            font-size: 28px;
+            font-size: 24px;
             font-weight: 600;
             line-height: 1.2;
         }
-        
         .box-info {
-            font-size: 12px;
-            color: #999;
-            margin-top: 6px;
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 4px;
         }
         
-        /* 折线图 */
         .chart-canvas {
             display: block;
             width: 354px;
-            height: 190px;
-            margin-top: 10px;
+            height: 180px;
+            margin-top: 8px;
         }
         
-        /* 进度条 */
         .bar-track {
-            width: 100%;
-            height: 12px;
-            background: #e0e0e0;
-            border-radius: 6px;
-            margin: 12px 0;
+            width: 100%; height: 10px;
+            background: #e0e0e0; border-radius: 5px;
+            margin: 6px 0;
         }
         .bar-fill {
-            height: 100%;
-            background: #333;
-            border-radius: 6px;
-            width: 0%;
-            transition: width 0.5s;
+            height: 100%; background: #333; border-radius: 5px;
+            width: 0%; transition: width 0.5s;
         }
         
-        /* 网络大数字 */
         .net-speed {
-            font-size: 36px;
+            font-size: 40px;
             font-weight: 700;
-            line-height: 1.3;
-            margin-top: 8px;
+            line-height: 1.4;
         }
         .net-speed .label {
             font-size: 14px;
             font-weight: 600;
-            color: #888;
-            margin-right: 6px;
+            color: #999;
+            margin-right: 8px;
         }
-        .net-speed .up { color: #333; }
-        .net-speed .down { color: #666; }
+        .net-speed .up { color: #222; }
+        .net-speed .down { color: #555; }
     </style>
 </head>
 <body>
@@ -164,13 +150,6 @@
             <div class="weekday" id="weekday">星期三</div>
         </div>
         
-        <div class="panel cpu-box">
-            <div class="box-title">CPU</div>
-            <div class="box-value" id="cpu-v">0%</div>
-            <canvas class="chart-canvas" id="cpu-c"></canvas>
-            <div class="box-info" id="cpu-i">--</div>
-        </div>
-        
         <div class="panel gpu-box">
             <div class="box-title">GPU</div>
             <div class="box-value" id="gpu-v">--</div>
@@ -179,18 +158,27 @@
         </div>
         
         <!-- Row 2 -->
-        <div class="panel mem-box">
-            <div class="box-title">MEMORY</div>
-            <div class="box-value" id="mem-v">-- / -- GB</div>
-            <div class="bar-track"><div class="bar-fill" id="mem-b"></div></div>
-            <div class="box-info" id="mem-i">--</div>
+        <div class="panel cpu-box">
+            <div class="box-title">CPU</div>
+            <div class="box-value" id="cpu-v">0%</div>
+            <canvas class="chart-canvas" id="cpu-c"></canvas>
+            <div class="box-info" id="cpu-i">--</div>
         </div>
         
-        <div class="panel disk-box">
-            <div class="box-title">DISK</div>
-            <div class="box-value" id="disk-v">-- / -- GB</div>
-            <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
-            <div class="box-info" id="disk-n">--</div>
+        <div class="panel mem-disk-box">
+            <div class="half">
+                <div class="box-title">MEMORY</div>
+                <div class="box-value" id="mem-v">-- / -- GB</div>
+                <div class="bar-track"><div class="bar-fill" id="mem-b"></div></div>
+                <div class="box-info" id="mem-i">--</div>
+            </div>
+            <div class="divider"></div>
+            <div class="half">
+                <div class="box-title">DISK</div>
+                <div class="box-value" id="disk-v">-- / -- GB</div>
+                <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
+                <div class="box-info" id="disk-n">--</div>
+            </div>
         </div>
         
         <div class="panel net-box">
