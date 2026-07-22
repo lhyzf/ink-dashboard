@@ -7,7 +7,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 #[derive(Serialize, Clone)]
 pub struct SystemInfo {
@@ -25,11 +25,18 @@ pub struct SystemInfo {
     pub gpu_model: String,
 }
 
-// 用 Arc 共享，Tauri manage 和 collector 线程共用同一份数据
 struct AppState {
     system: Mutex<System>,
     disks: Mutex<Disks>,
     networks: Mutex<Networks>,
+}
+
+// 缓存的静态信息（启动时采集一次即可）
+struct CachedInfo {
+    cpu_model: String,
+    cpu_cores: usize,
+    gpu_model: String,
+    disk_name: String,
 }
 
 fn get_gpu_info() -> String {
@@ -52,35 +59,18 @@ fn get_gpu_info() -> String {
     }
 }
 
-fn collect_system_info(state: &AppState) -> SystemInfo {
+/// 只采集变化快的数据：CPU 使用率、内存、网络流量
+fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64) {
     let mut sys = state.system.lock().unwrap();
-    let mut disks = state.disks.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
 
     sys.refresh_cpu_all();
     sys.refresh_memory();
-    disks.refresh(true);
     networks.refresh(true);
 
     let cpu_usage: Vec<f32> = sys.cpus().iter().map(|cpu| cpu.cpu_usage()).collect();
-    let cpu_model = sys
-        .cpus()
-        .first()
-        .map(|cpu| cpu.brand().to_string())
-        .unwrap_or_else(|| "Unknown".to_string());
-    let cpu_cores = sys.cpus().len();
-
-    let memory_total = sys.total_memory();
-    let memory_used = sys.used_memory();
-
-    let (disk_total, disk_used, disk_name) = if let Some(disk) = disks.iter().next() {
-        let total = disk.total_space();
-        let used = total - disk.available_space();
-        let name = disk.name().to_str().unwrap_or("Unknown").to_string();
-        (total, used, name)
-    } else {
-        (0, 0, "No disk".to_string())
-    };
+    let mem_total = sys.total_memory();
+    let mem_used = sys.used_memory();
 
     let mut total_up: u64 = 0;
     let mut total_down: u64 = 0;
@@ -89,41 +79,100 @@ fn collect_system_info(state: &AppState) -> SystemInfo {
         total_down += data.received();
     }
 
-    SystemInfo {
-        cpu_usage,
-        cpu_model,
-        cpu_cores,
-        memory_total,
-        memory_used,
-        memory_free: memory_total - memory_used,
-        disk_total,
-        disk_used,
-        disk_name,
-        network_up: total_up,
-        network_down: total_down,
-        gpu_model: get_gpu_info(),
+    (cpu_usage, mem_total, mem_used, total_up, total_down)
+}
+
+/// 磁盘信息变化慢，单独采集
+fn collect_disk(state: &AppState) -> (u64, u64) {
+    let mut disks = state.disks.lock().unwrap();
+    disks.refresh(true);
+    if let Some(disk) = disks.iter().next() {
+        let total = disk.total_space();
+        let used = total - disk.available_space();
+        (total, used)
+    } else {
+        (0, 0)
     }
 }
 
 fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
-    let gpu_model = get_gpu_info();
-    eprintln!("[collector] spawned, gpu={}", gpu_model);
+    // 静态信息只采集一次
+    let cached = {
+        let sys = state.system.lock().unwrap();
+        let cpu_model = sys.cpus().first()
+            .map(|c| c.brand().to_string())
+            .unwrap_or_else(|| "Unknown".to_string());
+        let cpu_cores = sys.cpus().len();
+        CachedInfo {
+            cpu_model,
+            cpu_cores,
+            gpu_model: get_gpu_info(),
+            disk_name: {
+                let disks = state.disks.lock().unwrap();
+                disks.iter().next()
+                    .map(|d| d.name().to_str().unwrap_or("Unknown").to_string())
+                    .unwrap_or_else(|| "No disk".to_string())
+            },
+        }
+    };
+
+    eprintln!("[collector] spawned, gpu={}", cached.gpu_model);
+
+    let mut tick: u64 = 0;
+    let mut disk_total: u64 = 0;
+    let mut disk_used: u64 = 0;
 
     thread::spawn(move || loop {
-        let mut info = collect_system_info(&state);
-        info.gpu_model = gpu_model.clone();
+        let (cpu_usage, mem_total, mem_used, net_up, net_down) = collect_fast(&state);
 
-        if let Err(e) = app.emit("sys-info", &info) {
-            eprintln!("[collector] emit error: {}", e);
+        // 磁盘每 10 秒刷新一次
+        if tick % 10 == 0 {
+            let (t, u) = collect_disk(&state);
+            disk_total = t;
+            disk_used = u;
         }
 
+        let info = SystemInfo {
+            cpu_usage,
+            cpu_model: cached.cpu_model.clone(),
+            cpu_cores: cached.cpu_cores,
+            memory_total: mem_total,
+            memory_used: mem_used,
+            memory_free: mem_total - mem_used,
+            disk_total,
+            disk_used,
+            disk_name: cached.disk_name.clone(),
+            network_up: net_up,
+            network_down: net_down,
+            gpu_model: cached.gpu_model.clone(),
+        };
+
+        let _ = app.emit("sys-info", &info);
+
+        tick += 1;
         thread::sleep(Duration::from_secs(1));
     });
 }
 
 #[tauri::command]
 fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
-    collect_system_info(state.as_ref())
+    let (cpu_usage, mem_total, mem_used, net_up, net_down) = collect_fast(&state);
+    let (disk_total, disk_used) = collect_disk(&state);
+    let sys = state.system.lock().unwrap();
+    SystemInfo {
+        cpu_usage,
+        cpu_model: sys.cpus().first().map(|c| c.brand().to_string()).unwrap_or_default(),
+        cpu_cores: sys.cpus().len(),
+        memory_total: mem_total,
+        memory_used: mem_used,
+        memory_free: mem_total - mem_used,
+        disk_total,
+        disk_used,
+        disk_name: String::new(),
+        network_up: net_up,
+        network_down: net_down,
+        gpu_model: get_gpu_info(),
+    }
 }
 
 pub fn main() {
@@ -142,9 +191,7 @@ pub fn main() {
     tauri::Builder::default()
         .manage(state)
         .setup(move |app| {
-            eprintln!("[setup] starting collector...");
             spawn_collector(app.handle().clone(), state_clone);
-            eprintln!("[setup] done");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![get_system_info])
