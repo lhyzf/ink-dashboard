@@ -31,7 +31,6 @@ struct AppState {
     networks: Mutex<Networks>,
 }
 
-// 缓存的静态信息（启动时采集一次即可）
 struct CachedInfo {
     cpu_model: String,
     cpu_cores: usize,
@@ -59,7 +58,6 @@ fn get_gpu_info() -> String {
     }
 }
 
-/// 只采集变化快的数据：CPU 使用率、内存、网络流量
 fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64) {
     let mut sys = state.system.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
@@ -82,7 +80,6 @@ fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64) {
     (cpu_usage, mem_total, mem_used, total_up, total_down)
 }
 
-/// 磁盘信息变化慢，单独采集
 fn collect_disk(state: &AppState) -> (u64, u64) {
     let mut disks = state.disks.lock().unwrap();
     disks.refresh(true);
@@ -96,23 +93,27 @@ fn collect_disk(state: &AppState) -> (u64, u64) {
 }
 
 fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
-    // 静态信息只采集一次
     let cached = {
         let sys = state.system.lock().unwrap();
-        let cpu_model = sys.cpus().first()
+        let cpu_model = sys
+            .cpus()
+            .first()
             .map(|c| c.brand().to_string())
             .unwrap_or_else(|| "Unknown".to_string());
         let cpu_cores = sys.cpus().len();
+        let disk_name = {
+            let disks = state.disks.lock().unwrap();
+            disks
+                .iter()
+                .next()
+                .map(|d| d.name().to_str().unwrap_or("Unknown").to_string())
+                .unwrap_or_else(|| "No disk".to_string())
+        };
         CachedInfo {
             cpu_model,
             cpu_cores,
             gpu_model: get_gpu_info(),
-            disk_name: {
-                let disks = state.disks.lock().unwrap();
-                disks.iter().next()
-                    .map(|d| d.name().to_str().unwrap_or("Unknown").to_string())
-                    .unwrap_or_else(|| "No disk".to_string())
-            },
+            disk_name,
         }
     };
 
@@ -125,7 +126,6 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
     thread::spawn(move || loop {
         let (cpu_usage, mem_total, mem_used, net_up, net_down) = collect_fast(&state);
 
-        // 磁盘每 10 秒刷新一次
         if tick % 10 == 0 {
             let (t, u) = collect_disk(&state);
             disk_total = t;
@@ -138,7 +138,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
             cpu_cores: cached.cpu_cores,
             memory_total: mem_total,
             memory_used: mem_used,
-            memory_free: mem_total - mem_used,
+            memory_free: mem_total.saturating_sub(mem_used),
             disk_total,
             disk_used,
             disk_name: cached.disk_name.clone(),
@@ -161,11 +161,15 @@ fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
     let sys = state.system.lock().unwrap();
     SystemInfo {
         cpu_usage,
-        cpu_model: sys.cpus().first().map(|c| c.brand().to_string()).unwrap_or_default(),
+        cpu_model: sys
+            .cpus()
+            .first()
+            .map(|c| c.brand().to_string())
+            .unwrap_or_default(),
         cpu_cores: sys.cpus().len(),
         memory_total: mem_total,
         memory_used: mem_used,
-        memory_free: mem_total - mem_used,
+        memory_free: mem_total.saturating_sub(mem_used),
         disk_total,
         disk_used,
         disk_name: String::new(),
