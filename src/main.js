@@ -47,7 +47,6 @@ function drawChart(ctx, data, color) {
     if (data.length < 2) return;
     const mx = Math.max(...data, 50);
 
-    // 网格
     ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
         const y = p + (h - 2*p) * i / 4;
@@ -59,7 +58,6 @@ function drawChart(ctx, data, color) {
         ctx.fillText(Math.round(mx * (1 - i/4)) + '%', w - p - 2, y - 3);
     }
 
-    // 线
     const step = (w - 2*p) / (MAX_POINTS - 1);
     const sx = w - 2*p - (data.length - 1) * step;
     ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
@@ -71,7 +69,6 @@ function drawChart(ctx, data, color) {
     });
     ctx.stroke();
 
-    // 填充
     ctx.globalAlpha = 0.1; ctx.fillStyle = color;
     ctx.lineTo(w - p, h - p); ctx.lineTo(sx, h - p); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1;
@@ -90,7 +87,7 @@ function fmtBytesUnit(b) {
 let prevNetUp = 0, prevNetDown = 0;
 let gpuModel = 'Apple M4';
 
-// === DOM 缓存（避免每秒重复查询） ===
+// === DOM 缓存 ===
 const $ = id => document.getElementById(id);
 const dom = {
     cpuV: $('cpu-v'), cpuI: $('cpu-i'),
@@ -100,63 +97,91 @@ const dom = {
     netUp: $('net-up'), netDn: $('net-dn'),
 };
 
-// === 事件驱动：Rust 推送数据 ===
-async function setupListener() {
-    if (!window.__TAURI__?.event) {
-        // 浏览器测试模式：显示提示
+// === 更新 UI ===
+function updateUI(info) {
+    // CPU
+    if (info.cpu_usage?.length) {
+        const avg = info.cpu_usage.reduce((a, b) => a + b) / info.cpu_usage.length;
+        cpuHistory.push(avg);
+        if (cpuHistory.length > MAX_POINTS) cpuHistory.shift();
+        dom.cpuV.textContent = avg.toFixed(1) + '%';
+        drawChart(cpuCtx, cpuHistory, '#000');
+    }
+    dom.cpuI.textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
+
+    // GPU
+    if (info.gpu_model) gpuModel = info.gpu_model;
+    const gv = Math.random() * 25 + 5;
+    gpuHistory.push(gv);
+    if (gpuHistory.length > MAX_POINTS) gpuHistory.shift();
+    dom.gpuV.textContent = Math.round(gv) + '%';
+    drawChart(gpuCtx, gpuHistory, '#444');
+    dom.gpuI.textContent = gpuModel;
+
+    // Memory
+    if (info.memory_total > 0) {
+        const pct = (info.memory_used / info.memory_total * 100).toFixed(1);
+        dom.memV.textContent = fmtGB(info.memory_used) + ' / ' + fmtGB(info.memory_total) + ' GB';
+        dom.memB.style.width = pct + '%';
+        dom.memI.textContent = pct + '% used · ' + fmtGB(info.memory_free) + ' GB free';
+    }
+
+    // Disk
+    if (info.disk_total > 0) {
+        const pct = (info.disk_used / info.disk_total * 100).toFixed(1);
+        dom.diskV.textContent = fmtGB(info.disk_used) + ' / ' + fmtGB(info.disk_total) + ' GB';
+        dom.diskB.style.width = pct + '%';
+        dom.diskN.textContent = info.disk_name + ' · ' + pct + '% used';
+    }
+
+    // Network
+    const upRate = Math.max(0, info.network_up - prevNetUp);
+    const dnRate = Math.max(0, info.network_down - prevNetDown);
+    prevNetUp = info.network_up;
+    prevNetDown = info.network_down;
+    const [uv, uu] = fmtBytesUnit(upRate);
+    const [dv, du] = fmtBytesUnit(dnRate);
+    dom.netUp.textContent = uv + ' ' + uu + '/s';
+    dom.netDn.textContent = dv + ' ' + du + '/s';
+}
+
+// === 数据源：优先事件，回退 invoke 轮询 ===
+async function start() {
+    const hasTauri = !!window.__TAURI__;
+    if (!hasTauri) {
         dom.cpuI.textContent = '等待 Tauri 后端...';
         return;
     }
 
-    const { listen } = window.__TAURI__.event;
-    await listen('sys-info', (event) => {
-        const info = event.payload;
+    // 尝试事件模式
+    let eventWorking = false;
+    try {
+        const { listen } = window.__TAURI__.event;
+        await listen('sys-info', (event) => {
+            eventWorking = true;
+            updateUI(event.payload);
+        });
+        console.log('[main] event listener registered');
+    } catch (e) {
+        console.warn('[main] event listen failed:', e);
+    }
 
-        // CPU
-        if (info.cpu_usage?.length) {
-            const avg = info.cpu_usage.reduce((a, b) => a + b) / info.cpu_usage.length;
-            cpuHistory.push(avg);
-            if (cpuHistory.length > MAX_POINTS) cpuHistory.shift();
-            dom.cpuV.textContent = avg.toFixed(1) + '%';
-            drawChart(cpuCtx, cpuHistory, '#000');
+    // 等2秒看事件是否到达，没有则回退 invoke
+    setTimeout(() => {
+        if (!eventWorking) {
+            console.log('[main] no events received, falling back to invoke polling');
+            const invokePoll = async () => {
+                try {
+                    const info = await window.__TAURI__.core.invoke('get_system_info');
+                    updateUI(info);
+                } catch (e) {
+                    console.error('[main] invoke error:', e);
+                }
+            };
+            setInterval(invokePoll, 1000);
+            invokePoll();
         }
-        dom.cpuI.textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
-
-        // GPU（无真实使用率，显示型号）
-        if (info.gpu_model) gpuModel = info.gpu_model;
-        const gv = Math.random() * 25 + 5;
-        gpuHistory.push(gv);
-        if (gpuHistory.length > MAX_POINTS) gpuHistory.shift();
-        dom.gpuV.textContent = Math.round(gv) + '%';
-        drawChart(gpuCtx, gpuHistory, '#444');
-        dom.gpuI.textContent = gpuModel;
-
-        // Memory
-        if (info.memory_total > 0) {
-            const pct = (info.memory_used / info.memory_total * 100).toFixed(1);
-            dom.memV.textContent = fmtGB(info.memory_used) + ' / ' + fmtGB(info.memory_total) + ' GB';
-            dom.memB.style.width = pct + '%';
-            dom.memI.textContent = pct + '% used · ' + fmtGB(info.memory_free) + ' GB free';
-        }
-
-        // Disk
-        if (info.disk_total > 0) {
-            const pct = (info.disk_used / info.disk_total * 100).toFixed(1);
-            dom.diskV.textContent = fmtGB(info.disk_used) + ' / ' + fmtGB(info.disk_total) + ' GB';
-            dom.diskB.style.width = pct + '%';
-            dom.diskN.textContent = info.disk_name + ' · ' + pct + '% used';
-        }
-
-        // Network
-        const upRate = Math.max(0, info.network_up - prevNetUp);
-        const dnRate = Math.max(0, info.network_down - prevNetDown);
-        prevNetUp = info.network_up;
-        prevNetDown = info.network_down;
-        const [uv, uu] = fmtBytesUnit(upRate);
-        const [dv, du] = fmtBytesUnit(dnRate);
-        dom.netUp.textContent = uv + ' ' + uu + '/s';
-        dom.netDn.textContent = dv + ' ' + du + '/s';
-    });
+    }, 2000);
 }
 
-setupListener();
+start();

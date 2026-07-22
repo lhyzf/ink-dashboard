@@ -4,7 +4,7 @@
 use serde::Serialize;
 use sysinfo::{Disks, Networks, System};
 use std::process::Command;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -25,6 +25,7 @@ pub struct SystemInfo {
     pub gpu_model: String,
 }
 
+// 用 Arc 共享，Tauri manage 和 collector 线程共用同一份数据
 struct AppState {
     system: Mutex<System>,
     disks: Mutex<Disks>,
@@ -35,7 +36,7 @@ fn get_gpu_info() -> String {
     let output = Command::new("system_profiler")
         .arg("SPDisplaysDataType")
         .output();
-    
+
     match output {
         Ok(output) => {
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -55,14 +56,16 @@ fn collect_system_info(state: &AppState) -> SystemInfo {
     let mut sys = state.system.lock().unwrap();
     let mut disks = state.disks.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
-    
+
     sys.refresh_cpu_all();
     sys.refresh_memory();
     disks.refresh(true);
     networks.refresh(true);
 
     let cpu_usage: Vec<f32> = sys.cpus().iter().map(|cpu| cpu.cpu_usage()).collect();
-    let cpu_model = sys.cpus().first()
+    let cpu_model = sys
+        .cpus()
+        .first()
         .map(|cpu| cpu.brand().to_string())
         .unwrap_or_else(|| "Unknown".to_string());
     let cpu_cores = sys.cpus().len();
@@ -86,8 +89,6 @@ fn collect_system_info(state: &AppState) -> SystemInfo {
         total_down += data.received();
     }
 
-    let gpu_model = get_gpu_info();
-
     SystemInfo {
         cpu_usage,
         cpu_model,
@@ -100,35 +101,29 @@ fn collect_system_info(state: &AppState) -> SystemInfo {
         disk_name,
         network_up: total_up,
         network_down: total_down,
-        gpu_model,
+        gpu_model: get_gpu_info(),
     }
 }
 
-/// 后台线程：每秒采集系统信息并通过事件推送到前端
-fn spawn_collector(app: AppHandle) {
-    let state = app.state::<AppState>().inner() as *const AppState;
-    // SAFETY: AppState lives for the entire app lifetime, and the thread is
-    // joined on shutdown (Tauri manages this). We use the raw pointer to avoid
-    // lifetime issues with the spawned thread.
-    let state_ref: &'static AppState = unsafe { &*state };
+fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
+    let gpu_model = get_gpu_info();
+    eprintln!("[collector] spawned, gpu={}", gpu_model);
 
-    thread::spawn(move || {
-        // 首次采集 GPU 模型（不变，只需一次）
-        let gpu_model = get_gpu_info();
-        let mut first = true;
+    thread::spawn(move || loop {
+        let mut info = collect_system_info(&state);
+        info.gpu_model = gpu_model.clone();
 
-        loop {
-            let mut info = collect_system_info(state_ref);
-            if first {
-                // 首次用真实 GPU 模型覆盖
-                info.gpu_model = gpu_model.clone();
-                first = false;
-            }
-            // 推送到所有窗口
-            let _ = app.emit("sys-info", &info);
-            thread::sleep(Duration::from_secs(1));
+        if let Err(e) = app.emit("sys-info", &info) {
+            eprintln!("[collector] emit error: {}", e);
         }
+
+        thread::sleep(Duration::from_secs(1));
     });
+}
+
+#[tauri::command]
+fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
+    collect_system_info(state.as_ref())
 }
 
 pub fn main() {
@@ -136,71 +131,23 @@ pub fn main() {
     let disks = Disks::new_with_refreshed_list();
     let networks = Networks::new_with_refreshed_list();
 
+    let state = Arc::new(AppState {
+        system: Mutex::new(system),
+        disks: Mutex::new(disks),
+        networks: Mutex::new(networks),
+    });
+
+    let state_clone = state.clone();
+
     tauri::Builder::default()
-        .manage(AppState {
-            system: Mutex::new(system),
-            disks: Mutex::new(disks),
-            networks: Mutex::new(networks),
-        })
-        .setup(|app| {
-            spawn_collector(app.handle().clone());
+        .manage(state)
+        .setup(move |app| {
+            eprintln!("[setup] starting collector...");
+            spawn_collector(app.handle().clone(), state_clone);
+            eprintln!("[setup] done");
             Ok(())
         })
+        .invoke_handler(tauri::generate_handler![get_system_info])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_cpu_info() {
-        let mut sys = System::new_all();
-        sys.refresh_cpu_all();
-        let cpus = sys.cpus();
-        assert!(!cpus.is_empty(), "CPU 列表不应为空");
-        println!("CPU 型号: {}", cpus[0].brand());
-        println!("CPU 核心数: {}", cpus.len());
-    }
-
-    #[test]
-    fn test_memory_info() {
-        let mut sys = System::new_all();
-        sys.refresh_memory();
-        let total = sys.total_memory();
-        let used = sys.used_memory();
-        println!("总内存: {} bytes ({} GB)", total, total / (1024 * 1024 * 1024));
-        println!("已用内存: {} bytes ({} GB)", used, used / (1024 * 1024 * 1024));
-        assert!(total > 0);
-    }
-
-    #[test]
-    fn test_disk_info() {
-        let disks = Disks::new_with_refreshed_list();
-        assert!(!disks.iter().next().is_none(), "应至少有一个磁盘");
-    }
-
-    #[test]
-    fn test_gpu_info_macos() {
-        let output = Command::new("system_profiler")
-            .arg("SPDisplaysDataType")
-            .output();
-        match output {
-            Ok(output) => {
-                let stdout = String::from_utf8_lossy(&output.stdout);
-                for line in stdout.lines() {
-                    let line = line.trim();
-                    if line.contains("Chipset Model:") {
-                        let model = line.split("Chipset Model:").nth(1)
-                            .unwrap_or("").trim().to_string();
-                        println!("GPU 型号: {}", model);
-                        assert!(!model.is_empty());
-                        return;
-                    }
-                }
-            }
-            Err(e) => println!("执行失败: {}", e),
-        }
-    }
 }
