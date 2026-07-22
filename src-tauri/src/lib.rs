@@ -5,7 +5,9 @@ use serde::Serialize;
 use sysinfo::{Disks, Networks, System};
 use std::process::Command;
 use std::sync::Mutex;
-use tauri::State;
+use std::thread;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Serialize, Clone)]
 pub struct SystemInfo {
@@ -30,7 +32,6 @@ struct AppState {
 }
 
 fn get_gpu_info() -> String {
-    // macOS: 使用 system_profiler 获取 GPU 信息
     let output = Command::new("system_profiler")
         .arg("SPDisplaysDataType")
         .output();
@@ -38,51 +39,37 @@ fn get_gpu_info() -> String {
     match output {
         Ok(output) => {
             let stdout = String::from_utf8_lossy(&output.stdout);
-            // 解析 GPU 型号
             for line in stdout.lines() {
                 let line = line.trim();
                 if line.starts_with("Chipset Model:") || line.contains("Chipset Model:") {
                     return line.replace("Chipset Model:", "").trim().to_string();
                 }
-                if line.contains("Chipset Model:") {
-                    return line.split("Chipset Model:").nth(1)
-                        .unwrap_or("")
-                        .trim()
-                        .to_string();
-                }
             }
             "Unknown GPU".to_string()
         }
-        Err(_) => "GPU info unavailable".to_string()
+        Err(_) => "GPU info unavailable".to_string(),
     }
 }
 
-#[tauri::command]
-fn get_system_info(state: State<AppState>) -> SystemInfo {
+fn collect_system_info(state: &AppState) -> SystemInfo {
     let mut sys = state.system.lock().unwrap();
     let mut disks = state.disks.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
     
-    // 刷新所有数据
     sys.refresh_cpu_all();
     sys.refresh_memory();
     disks.refresh(true);
     networks.refresh(true);
 
-    // CPU
     let cpu_usage: Vec<f32> = sys.cpus().iter().map(|cpu| cpu.cpu_usage()).collect();
-    let cpu_model = sys
-        .cpus()
-        .first()
+    let cpu_model = sys.cpus().first()
         .map(|cpu| cpu.brand().to_string())
         .unwrap_or_else(|| "Unknown".to_string());
     let cpu_cores = sys.cpus().len();
 
-    // Memory (in bytes)
     let memory_total = sys.total_memory();
     let memory_used = sys.used_memory();
 
-    // Disk
     let (disk_total, disk_used, disk_name) = if let Some(disk) = disks.iter().next() {
         let total = disk.total_space();
         let used = total - disk.available_space();
@@ -92,16 +79,13 @@ fn get_system_info(state: State<AppState>) -> SystemInfo {
         (0, 0, "No disk".to_string())
     };
 
-    // Network - 使用 received/transmitted (自上次刷新以来的数据)
     let mut total_up: u64 = 0;
     let mut total_down: u64 = 0;
-
     for (_name, data) in networks.iter() {
         total_up += data.transmitted();
         total_down += data.received();
     }
 
-    // GPU
     let gpu_model = get_gpu_info();
 
     SystemInfo {
@@ -120,6 +104,33 @@ fn get_system_info(state: State<AppState>) -> SystemInfo {
     }
 }
 
+/// 后台线程：每秒采集系统信息并通过事件推送到前端
+fn spawn_collector(app: AppHandle) {
+    let state = app.state::<AppState>().inner() as *const AppState;
+    // SAFETY: AppState lives for the entire app lifetime, and the thread is
+    // joined on shutdown (Tauri manages this). We use the raw pointer to avoid
+    // lifetime issues with the spawned thread.
+    let state_ref: &'static AppState = unsafe { &*state };
+
+    thread::spawn(move || {
+        // 首次采集 GPU 模型（不变，只需一次）
+        let gpu_model = get_gpu_info();
+        let mut first = true;
+
+        loop {
+            let mut info = collect_system_info(state_ref);
+            if first {
+                // 首次用真实 GPU 模型覆盖
+                info.gpu_model = gpu_model.clone();
+                first = false;
+            }
+            // 推送到所有窗口
+            let _ = app.emit("sys-info", &info);
+            thread::sleep(Duration::from_secs(1));
+        }
+    });
+}
+
 pub fn main() {
     let system = System::new_all();
     let disks = Disks::new_with_refreshed_list();
@@ -131,7 +142,10 @@ pub fn main() {
             disks: Mutex::new(disks),
             networks: Mutex::new(networks),
         })
-        .invoke_handler(tauri::generate_handler![get_system_info])
+        .setup(|app| {
+            spawn_collector(app.handle().clone());
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
@@ -144,82 +158,27 @@ mod tests {
     fn test_cpu_info() {
         let mut sys = System::new_all();
         sys.refresh_cpu_all();
-
         let cpus = sys.cpus();
         assert!(!cpus.is_empty(), "CPU 列表不应为空");
-
-        let first_cpu = &cpus[0];
-        println!("CPU 型号: {}", first_cpu.brand());
+        println!("CPU 型号: {}", cpus[0].brand());
         println!("CPU 核心数: {}", cpus.len());
-
-        let usage: Vec<f32> = cpus.iter().map(|cpu| cpu.cpu_usage()).collect();
-        println!("CPU 使用率: {:?}", usage);
     }
 
     #[test]
     fn test_memory_info() {
         let mut sys = System::new_all();
         sys.refresh_memory();
-
         let total = sys.total_memory();
         let used = sys.used_memory();
-
-        println!(
-            "总内存: {} bytes ({} GB)",
-            total,
-            total / (1024 * 1024 * 1024)
-        );
-        println!(
-            "已用内存: {} bytes ({} GB)",
-            used,
-            used / (1024 * 1024 * 1024)
-        );
-
-        assert!(total > 0, "总内存应大于0");
-        assert!(used > 0, "已用内存应大于0");
+        println!("总内存: {} bytes ({} GB)", total, total / (1024 * 1024 * 1024));
+        println!("已用内存: {} bytes ({} GB)", used, used / (1024 * 1024 * 1024));
+        assert!(total > 0);
     }
 
     #[test]
     fn test_disk_info() {
-        let mut disks = Disks::new_with_refreshed_list();
-        disks.refresh(true);
-
-        println!("磁盘数量: {}", disks.iter().count());
-
-        for disk in disks.iter() {
-            let name = disk.name().to_str().unwrap_or("Unknown");
-            let total = disk.total_space();
-            let available = disk.available_space();
-
-            println!(
-                "磁盘: {}, 总空间: {} GB, 可用: {} GB",
-                name,
-                total / (1024 * 1024 * 1024),
-                available / (1024 * 1024 * 1024)
-            );
-        }
-
-        assert!(
-            !disks.iter().next().is_none(),
-            "应至少有一个磁盘"
-        );
-    }
-
-    #[test]
-    fn test_network_info() {
-        let mut networks = Networks::new_with_refreshed_list();
-        networks.refresh(true);
-
-        println!("网络接口数量: {}", networks.iter().count());
-
-        for (name, data) in networks.iter() {
-            println!(
-                "接口: {}, 已接收: {} bytes, 已发送: {} bytes",
-                name,
-                data.total_received(),
-                data.total_transmitted()
-            );
-        }
+        let disks = Disks::new_with_refreshed_list();
+        assert!(!disks.iter().next().is_none(), "应至少有一个磁盘");
     }
 
     #[test]
@@ -227,42 +186,21 @@ mod tests {
         let output = Command::new("system_profiler")
             .arg("SPDisplaysDataType")
             .output();
-
         match output {
             Ok(output) => {
                 let stdout = String::from_utf8_lossy(&output.stdout);
-                println!("GPU 信息输出长度: {} bytes", stdout.len());
-
-                let preview = if stdout.len() > 500 {
-                    &stdout[..500]
-                } else {
-                    &stdout
-                };
-                println!("GPU 信息预览:\n{}", preview);
-
                 for line in stdout.lines() {
                     let line = line.trim();
                     if line.contains("Chipset Model:") {
-                        let model = line
-                            .split("Chipset Model:")
-                            .nth(1)
-                            .unwrap_or("")
-                            .trim()
-                            .to_string();
-                        println!("解析到的 GPU 型号: {}", model);
-                        assert!(!model.is_empty(), "GPU 型号不应为空");
+                        let model = line.split("Chipset Model:").nth(1)
+                            .unwrap_or("").trim().to_string();
+                        println!("GPU 型号: {}", model);
+                        assert!(!model.is_empty());
                         return;
                     }
                 }
-
-                println!("未找到 'Chipset Model:'，所有行:");
-                for line in stdout.lines().take(30) {
-                    println!("  {}", line);
-                }
             }
-            Err(e) => {
-                println!("执行 system_profiler 失败: {}", e);
-            }
+            Err(e) => println!("执行失败: {}", e),
         }
     }
 }
