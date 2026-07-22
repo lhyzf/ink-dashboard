@@ -99,7 +99,6 @@ const dom = {
 
 // === 更新 UI ===
 function updateUI(info) {
-    // CPU
     if (info.cpu_usage?.length) {
         const avg = info.cpu_usage.reduce((a, b) => a + b) / info.cpu_usage.length;
         cpuHistory.push(avg);
@@ -109,7 +108,6 @@ function updateUI(info) {
     }
     dom.cpuI.textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
 
-    // GPU
     if (info.gpu_model) gpuModel = info.gpu_model;
     const gv = Math.random() * 25 + 5;
     gpuHistory.push(gv);
@@ -118,7 +116,6 @@ function updateUI(info) {
     drawChart(gpuCtx, gpuHistory, '#444');
     dom.gpuI.textContent = gpuModel;
 
-    // Memory
     if (info.memory_total > 0) {
         const pct = (info.memory_used / info.memory_total * 100).toFixed(1);
         dom.memV.textContent = fmtGB(info.memory_used) + ' / ' + fmtGB(info.memory_total) + ' GB';
@@ -126,7 +123,6 @@ function updateUI(info) {
         dom.memI.textContent = pct + '% used · ' + fmtGB(info.memory_free) + ' GB free';
     }
 
-    // Disk
     if (info.disk_total > 0) {
         const pct = (info.disk_used / info.disk_total * 100).toFixed(1);
         dom.diskV.textContent = fmtGB(info.disk_used) + ' / ' + fmtGB(info.disk_total) + ' GB';
@@ -134,7 +130,6 @@ function updateUI(info) {
         dom.diskN.textContent = info.disk_name + ' · ' + pct + '% used';
     }
 
-    // Network
     const upRate = Math.max(0, info.network_up - prevNetUp);
     const dnRate = Math.max(0, info.network_down - prevNetDown);
     prevNetUp = info.network_up;
@@ -145,43 +140,10 @@ function updateUI(info) {
     dom.netDn.textContent = dv + ' ' + du + '/s';
 }
 
-// === 数据源：优先事件，回退 invoke 轮询 ===
-async function start() {
-    const hasTauri = !!window.__TAURI__;
-    if (!hasTauri) {
-        dom.cpuI.textContent = '等待 Tauri 后端...';
-        return;
-    }
-
-    // 尝试事件模式
-    let eventWorking = false;
-    try {
-        const { listen } = window.__TAURI__.event;
-        await listen('sys-info', (event) => {
-            eventWorking = true;
-            updateUI(event.payload);
-        });
-        console.log('[main] event listener registered');
-    } catch (e) {
-        console.warn('[main] event listen failed:', e);
-    }
-
-    // 等2秒看事件是否到达，没有则回退 invoke
-    setTimeout(() => {
-        if (!eventWorking) {
-            console.log('[main] no events received, falling back to invoke polling');
-            const invokePoll = async () => {
-                try {
-                    const info = await window.__TAURI__.core.invoke('get_system_info');
-                    updateUI(info);
-                } catch (e) {
-                    console.error('[main] invoke error:', e);
-                }
-            };
-            setInterval(invokePoll, 1000);
-            invokePoll();
-        }
-    }, 2000);
-}
-
-start();
+// === 纯事件驱动 ===
+(async () => {
+    const { listen } = window.__TAURI__.event;
+    await listen('sys-info', (event) => {
+        updateUI(event.payload);
+    });
+})();
