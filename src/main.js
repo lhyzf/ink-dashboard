@@ -84,8 +84,10 @@ function fmtBytesUnit(b) {
 }
 
 // === 状态 ===
-let prevNetUp = 0, prevNetDown = 0;
 let gpuModel = '--';
+let prevNetUp = 0, prevNetDown = 0;
+let selectedIface = null;  // null = 自动选第一个非 lo
+let ifaceList = [];
 
 // === DOM 缓存 ===
 const $ = id => document.getElementById(id);
@@ -94,8 +96,67 @@ const dom = {
     gpuV: $('gpu-v'), gpuI: $('gpu-i'),
     memV: $('mem-v'), memB: $('mem-b'), memI: $('mem-i'),
     diskV: $('disk-v'), diskB: $('disk-b'), diskN: $('disk-n'),
-    netUp: $('net-up'), netDn: $('net-dn'), netN: $('net-n'),
+    netUp: $('net-up'), netDn: $('net-dn'),
+    netIface: $('net-iface'), netIfaceName: $('net-iface-name'),
+    netPopup: $('net-popup'),
 };
+
+// === 网络接口选择器 ===
+function renderPopup() {
+    const popup = dom.netPopup;
+    popup.innerHTML = '';
+    ifaceList.forEach(iface => {
+        const div = document.createElement('div');
+        div.className = 'net-popup-item' + (iface.name === getActiveName() ? ' active' : '');
+        div.textContent = iface.name;
+        div.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedIface = iface.name;
+            popup.classList.remove('open');
+            updateNetDisplay();
+        });
+        popup.appendChild(div);
+    });
+}
+
+function getActiveName() {
+    if (selectedIface) return selectedIface;
+    if (ifaceList.length > 0) {
+        const nonLo = ifaceList.find(i => i.name !== 'lo0');
+        return nonLo ? nonLo.name : ifaceList[0].name;
+    }
+    return '--';
+}
+
+function getActiveData() {
+    const name = getActiveName();
+    return ifaceList.find(i => i.name === name) || { total_up: 0, total_down: 0 };
+}
+
+function updateNetDisplay() {
+    const iface = getActiveData();
+    const upRate = Math.max(0, iface.total_up - prevNetUp);
+    const dnRate = Math.max(0, iface.total_down - prevNetDown);
+    prevNetUp = iface.total_up;
+    prevNetDown = iface.total_down;
+    const [uv, uu] = fmtBytesUnit(upRate);
+    const [dv, du] = fmtBytesUnit(dnRate);
+    dom.netUp.textContent = uv + ' ' + uu + '/s';
+    dom.netDn.textContent = dv + ' ' + du + '/s';
+    dom.netIfaceName.textContent = getActiveName();
+}
+
+// 点击切换弹窗
+dom.netIface.addEventListener('click', (e) => {
+    e.stopPropagation();
+    renderPopup();
+    dom.netPopup.classList.toggle('open');
+});
+
+// 点击外部关闭弹窗
+document.addEventListener('click', () => {
+    dom.netPopup.classList.remove('open');
+});
 
 // === 更新 UI ===
 function updateUI(info) {
@@ -130,15 +191,11 @@ function updateUI(info) {
         dom.diskN.textContent = info.disk_name + ' · ' + pct + '% used';
     }
 
-    const upRate = Math.max(0, info.network_up - prevNetUp);
-    const dnRate = Math.max(0, info.network_down - prevNetDown);
-    prevNetUp = info.network_up;
-    prevNetDown = info.network_down;
-    const [uv, uu] = fmtBytesUnit(upRate);
-    const [dv, du] = fmtBytesUnit(dnRate);
-    dom.netUp.textContent = uv + ' ' + uu + '/s';
-    dom.netDn.textContent = dv + ' ' + du + '/s';
-    if (info.network_name) dom.netN.textContent = info.network_name;
+    // 网络
+    if (info.network_list?.length) {
+        ifaceList = info.network_list;
+    }
+    updateNetDisplay();
 }
 
 // === 纯事件驱动 ===

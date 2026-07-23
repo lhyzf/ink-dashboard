@@ -10,6 +10,13 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 #[derive(Serialize, Clone)]
+pub struct NetInterface {
+    pub name: String,
+    pub total_up: u64,
+    pub total_down: u64,
+}
+
+#[derive(Serialize, Clone)]
 pub struct SystemInfo {
     pub cpu_usage: Vec<f32>,
     pub cpu_model: String,
@@ -20,9 +27,7 @@ pub struct SystemInfo {
     pub disk_total: u64,
     pub disk_used: u64,
     pub disk_name: String,
-    pub network_up: u64,
-    pub network_down: u64,
-    pub network_name: String,
+    pub network_list: Vec<NetInterface>,
     pub gpu_model: String,
     pub gpu_usage: f32,
 }
@@ -61,7 +66,6 @@ fn get_gpu_info() -> String {
 }
 
 fn get_gpu_usage() -> f32 {
-    // 从 IOAccelerator 读取 Apple GPU 利用率（无需 sudo）
     let output = Command::new("ioreg")
         .args(["-r", "-c", "IOAccelerator", "-d", "4"])
         .output();
@@ -72,7 +76,6 @@ fn get_gpu_usage() -> f32 {
             for line in stdout.lines() {
                 if let Some(pos) = line.find("\"Device Utilization %\"") {
                     let rest = &line[pos + 22..];
-                    // 格式: "Device Utilization %"=35
                     if let Some(eq_pos) = rest.find('=') {
                         let after_eq = &rest[eq_pos + 1..];
                         let num: String = after_eq
@@ -92,7 +95,7 @@ fn get_gpu_usage() -> f32 {
     }
 }
 
-fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64, String) {
+fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
     let mut sys = state.system.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
 
@@ -104,22 +107,22 @@ fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64, String) {
     let mem_total = sys.total_memory();
     let mem_used = sys.used_memory();
 
-    let mut total_up: u64 = 0;
-    let mut total_down: u64 = 0;
-    let mut net_name = String::new();
-    for (name, data) in networks.iter() {
-        total_up += data.transmitted();
-        total_down += data.received();
-        // 取第一个非 lo 的有流量接口
-        if net_name.is_empty() && name != "lo0" && (data.transmitted() > 0 || data.received() > 0) {
-            net_name = name.clone();
-        }
-    }
-    if net_name.is_empty() {
-        net_name = "lo0".to_string();
-    }
+    let mut net_list: Vec<NetInterface> = networks
+        .iter()
+        .map(|(name, data)| NetInterface {
+            name: name.clone(),
+            total_up: data.transmitted(),
+            total_down: data.received(),
+        })
+        .collect();
+    // 排序：非 lo 接口优先，再按名称
+    net_list.sort_by(|a, b| {
+        let a_lo = a.name == "lo0";
+        let b_lo = b.name == "lo0";
+        a_lo.cmp(&b_lo).then_with(|| a.name.cmp(&b.name))
+    });
 
-    (cpu_usage, mem_total, mem_used, total_up, total_down, net_name)
+    (cpu_usage, mem_total, mem_used, net_list)
 }
 
 fn collect_disk(state: &AppState) -> (u64, u64) {
@@ -159,14 +162,12 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
         }
     };
 
-    eprintln!("[collector] spawned, gpu={}", cached.gpu_model);
-
     let mut tick: u64 = 0;
     let mut disk_total: u64 = 0;
     let mut disk_used: u64 = 0;
 
     thread::spawn(move || loop {
-        let (cpu_usage, mem_total, mem_used, net_up, net_down, net_name) = collect_fast(&state);
+        let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
 
         if tick % 10 == 0 {
             let (t, u) = collect_disk(&state);
@@ -184,9 +185,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
             disk_total,
             disk_used,
             disk_name: cached.disk_name.clone(),
-            network_up: net_up,
-            network_down: net_down,
-            network_name: net_name.clone(),
+            network_list,
             gpu_model: cached.gpu_model.clone(),
             gpu_usage: get_gpu_usage(),
         };
@@ -200,7 +199,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
 
 #[tauri::command]
 fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
-    let (cpu_usage, mem_total, mem_used, net_up, net_down, net_name) = collect_fast(&state);
+    let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
     let (disk_total, disk_used) = collect_disk(&state);
     let sys = state.system.lock().unwrap();
     SystemInfo {
@@ -217,9 +216,7 @@ fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
         disk_total,
         disk_used,
         disk_name: String::new(),
-        network_up: net_up,
-        network_down: net_down,
-        network_name: net_name,
+        network_list,
         gpu_model: get_gpu_info(),
         gpu_usage: get_gpu_usage(),
     }

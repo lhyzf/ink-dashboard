@@ -20,11 +20,6 @@
             transform-origin: center center;
         }
         
-        /*
-         * [TIME 跨col1+col2] [MEM+DISK]
-         * [CPU]               [GPU]      [NETWORK]
-         */
-        
         .panel {
             position: absolute;
             background: #f5f5f5;
@@ -135,6 +130,51 @@
         }
         .net-speed .up { color: #222; }
         .net-speed .down { color: #555; }
+        
+        /* 网络接口选择器 */
+        .net-iface {
+            position: relative;
+            display: inline-block;
+            cursor: pointer;
+            font-size: 12px;
+            color: #666;
+            margin-top: 12px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: #eaeaea;
+            transition: background 0.2s;
+        }
+        .net-iface:hover { background: #ddd; }
+        .net-iface::after {
+            content: ' ▾';
+            font-size: 10px;
+        }
+        
+        .net-popup {
+            display: none;
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            margin-bottom: 4px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 100;
+            min-width: 160px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .net-popup.open { display: block; }
+        .net-popup-item {
+            padding: 8px 12px;
+            font-size: 12px;
+            color: #333;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .net-popup-item:hover { background: #f0f0f0; }
+        .net-popup-item.active { background: #e0e0e0; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -183,7 +223,10 @@
                 <div class="up"><span class="label">↑ UP</span><span id="net-up">0 KB/s</span></div>
                 <div class="down"><span class="label">↓ DN</span><span id="net-dn">0 KB/s</span></div>
             </div>
-            <div class="box-info" id="net-n">--</div>
+            <div class="net-iface" id="net-iface">
+                <span id="net-iface-name">--</span>
+                <div class="net-popup" id="net-popup"></div>
+            </div>
         </div>
     </div>
     <script src="main.js"></script>
