@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/nicholasconfer/tauri/dev/packages/cli/schema.json",
   "productName": "Ink Dashboard",
   "version": "1.0.0",
-  "identifier": "com.inkdashboard.app",
+  "identifier": "com.inkdashboard.dashboard",
   "build": {
     "beforeDevCommand": "python3 -m http.server 1420 --directory src",
     "devUrl": "http://localhost:1420",
