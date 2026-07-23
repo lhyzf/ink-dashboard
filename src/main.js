@@ -42,35 +42,35 @@ const cpuCtx = initChart(document.getElementById('cpu-c'));
 const gpuCtx = initChart(document.getElementById('gpu-c'));
 
 function drawChart(ctx, data, color) {
-    const w = CHART_W, h = CHART_H, p = 6;
-    const mx = 100; // 固定最大值100%
+    const w = CHART_W, h = CHART_H, pt = 16, pb = 6, pl = 6, pr = 6;
+    const mx = 100;
     ctx.clearRect(0, 0, w, h);
     if (data.length < 2) return;
 
     ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
-        const y = p + (h - 2*p) * i / 4;
-        ctx.beginPath(); ctx.moveTo(p, y); ctx.lineTo(w - p, y); ctx.stroke();
+        const y = pt + (h - pt - pb) * i / 4;
+        ctx.beginPath(); ctx.moveTo(pl, y); ctx.lineTo(w - pr, y); ctx.stroke();
     }
     ctx.fillStyle = '#bbb'; ctx.font = '10px monospace'; ctx.textAlign = 'right';
     for (let i = 0; i <= 4; i++) {
-        const y = p + (h - 2*p) * i / 4;
-        ctx.fillText(Math.round(mx * (1 - i/4)) + '%', w - p - 2, y - 3);
+        const y = pt + (h - pt - pb) * i / 4;
+        ctx.fillText(Math.round(mx * (1 - i/4)) + '%', w - pr - 2, y - 3);
     }
 
-    const step = (w - 2*p) / (MAX_POINTS - 1);
-    const sx = w - 2*p - (data.length - 1) * step;
+    const step = (w - pl - pr) / (MAX_POINTS - 1);
+    const sx = w - pl - pr - (data.length - 1) * step;
     ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
     ctx.beginPath();
     data.forEach((v, i) => {
         const x = sx + i * step;
-        const y = p + (h - 2*p) * (1 - v / mx);
+        const y = pt + (h - pt - pb) * (1 - v / mx);
         i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     });
     ctx.stroke();
 
     ctx.globalAlpha = 0.1; ctx.fillStyle = color;
-    ctx.lineTo(w - p, h - p); ctx.lineTo(sx, h - p); ctx.closePath(); ctx.fill();
+    ctx.lineTo(w - pr, h - pb); ctx.lineTo(sx, h - pb); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1;
 }
 
