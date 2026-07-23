@@ -23,6 +23,7 @@ pub struct SystemInfo {
     pub network_up: u64,
     pub network_down: u64,
     pub gpu_model: String,
+    pub gpu_usage: f32,
 }
 
 struct AppState {
@@ -55,6 +56,38 @@ fn get_gpu_info() -> String {
             "Unknown GPU".to_string()
         }
         Err(_) => "GPU info unavailable".to_string(),
+    }
+}
+
+fn get_gpu_usage() -> f32 {
+    // 从 IOAccelerator 读取 Apple GPU 利用率（无需 sudo）
+    let output = Command::new("ioreg")
+        .args(["-r", "-c", "IOAccelerator", "-d", "4"])
+        .output();
+
+    match output {
+        Ok(output) => {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            for line in stdout.lines() {
+                if let Some(pos) = line.find("\"Device Utilization %\"") {
+                    let rest = &line[pos + 22..];
+                    // 格式: "Device Utilization %"=35
+                    if let Some(eq_pos) = rest.find('=') {
+                        let after_eq = &rest[eq_pos + 1..];
+                        let num: String = after_eq
+                            .trim()
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect();
+                        if let Ok(v) = num.parse::<f32>() {
+                            return v;
+                        }
+                    }
+                }
+            }
+            0.0
+        }
+        Err(_) => 0.0,
     }
 }
 
@@ -145,6 +178,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
             network_up: net_up,
             network_down: net_down,
             gpu_model: cached.gpu_model.clone(),
+            gpu_usage: get_gpu_usage(),
         };
 
         let _ = app.emit("sys-info", &info);
@@ -176,6 +210,7 @@ fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
         network_up: net_up,
         network_down: net_down,
         gpu_model: get_gpu_info(),
+        gpu_usage: get_gpu_usage(),
     }
 }
 

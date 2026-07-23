@@ -43,9 +43,9 @@ const gpuCtx = initChart(document.getElementById('gpu-c'));
 
 function drawChart(ctx, data, color) {
     const w = CHART_W, h = CHART_H, p = 6;
+    const mx = 100; // 固定最大值100%
     ctx.clearRect(0, 0, w, h);
     if (data.length < 2) return;
-    const mx = Math.max(...data, 50);
 
     ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
@@ -109,7 +109,7 @@ function updateUI(info) {
     dom.cpuI.textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
 
     if (info.gpu_model) gpuModel = info.gpu_model;
-    const gv = Math.random() * 25 + 5;
+    const gv = info.gpu_usage || 0;
     gpuHistory.push(gv);
     if (gpuHistory.length > MAX_POINTS) gpuHistory.shift();
     dom.gpuV.textContent = Math.round(gv) + '%';
