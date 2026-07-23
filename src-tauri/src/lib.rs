@@ -12,9 +12,9 @@ use tauri::{AppHandle, Emitter};
 #[derive(Serialize, Clone)]
 pub struct NetInterface {
     pub name: String,
-    pub display: String, // 显示名（如 "Wi-Fi"）
-    pub upload: u64,     // 本秒上传字节
-    pub download: u64,   // 本秒下载字节
+    pub display: String,
+    pub upload: u64,
+    pub download: u64,
 }
 
 #[derive(Serialize, Clone)]
@@ -46,45 +46,22 @@ struct CachedInfo {
     disk_name: String,
 }
 
-/// 接口名 → 显示名（参考 stats）
 fn iface_display_name(name: &str) -> &str {
     if name.starts_with("en") {
-        // en0 通常是 Wi-Fi，en1 通常是 Ethernet
-        // 简单规则：en0 = Wi-Fi，其他 en* = Ethernet
         if name == "en0" { "Wi-Fi" } else { "Ethernet" }
-    } else if name == "lo0" {
-        "Loopback"
-    } else if name.starts_with("utun") {
-        "VPN"
-    } else if name.starts_with("awdl") {
-        "AirDrop"
-    } else if name.starts_with("bridge") {
-        "Bridge"
-    } else if name.starts_with("vmenet") {
-        "VM"
-    } else if name.starts_with("llw") {
-        "LowLatency"
-    } else {
-        name
-    }
-}
-
-/// 是否是需要过滤的虚拟接口
-fn should_filter(name: &str) -> bool {
-    // 过滤：lo0, awdl, llw, vmenet, bridge, utun
-    name == "lo0"
-        || name.starts_with("awdl")
-        || name.starts_with("llw")
-        || name.starts_with("vmenet")
-        || name.starts_with("bridge")
-        || name.starts_with("utun")
+    } else if name == "lo0" { "Loopback" }
+    else if name.starts_with("utun") { "VPN" }
+    else if name.starts_with("awdl") { "AirDrop" }
+    else if name.starts_with("bridge") { "Bridge" }
+    else if name.starts_with("vmenet") { "VM" }
+    else if name.starts_with("llw") { "LowLatency" }
+    else { name }
 }
 
 fn get_gpu_info() -> String {
     let output = Command::new("system_profiler")
         .arg("SPDisplaysDataType")
         .output();
-
     match output {
         Ok(output) => {
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -104,7 +81,6 @@ fn get_gpu_usage() -> f32 {
     let output = Command::new("ioreg")
         .args(["-r", "-c", "IOAccelerator", "-d", "4"])
         .output();
-
     match output {
         Ok(output) => {
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -136,17 +112,15 @@ fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
 
     sys.refresh_cpu_all();
     sys.refresh_memory();
-    // refresh 后 transmitted()/received() 就是自上次 refresh 以来的增量
     networks.refresh(true);
 
     let cpu_usage: Vec<f32> = sys.cpus().iter().map(|cpu| cpu.cpu_usage()).collect();
     let mem_total = sys.total_memory();
     let mem_used = sys.used_memory();
 
-    // sysinfo 的 transmitted()/received() 已经是 delta（本次 refresh 间隔内的字节数）
+    // transmitted()/received() 已经是 delta（本次 refresh 间隔内的字节数）
     let mut net_list: Vec<NetInterface> = networks
         .iter()
-        .filter(|(name, _)| !should_filter(name))
         .map(|(name, data)| NetInterface {
             name: name.clone(),
             display: iface_display_name(name).to_string(),
@@ -180,40 +154,28 @@ fn collect_disk(state: &AppState) -> (u64, u64) {
 fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
     let cached = {
         let sys = state.system.lock().unwrap();
-        let cpu_model = sys
-            .cpus()
-            .first()
+        let cpu_model = sys.cpus().first()
             .map(|c| c.brand().to_string())
             .unwrap_or_else(|| "Unknown".to_string());
         let cpu_cores = sys.cpus().len();
         let disk_name = {
             let disks = state.disks.lock().unwrap();
-            disks
-                .iter()
-                .next()
+            disks.iter().next()
                 .map(|d| d.name().to_str().unwrap_or("Unknown").to_string())
                 .unwrap_or_else(|| "No disk".to_string())
         };
-        CachedInfo {
-            cpu_model,
-            cpu_cores,
-            gpu_model: get_gpu_info(),
-            disk_name,
-        }
+        CachedInfo { cpu_model, cpu_cores, gpu_model: get_gpu_info(), disk_name }
     };
 
     let mut tick: u64 = 0;
     let mut disk_total: u64 = 0;
     let mut disk_used: u64 = 0;
 
-    // 预热一次 refresh，让第一次 emit 的 delta 有基准
+    // 预热：先 refresh 一次，等 1 秒，让第一次 emit 有正确的 delta
     {
-        let mut networks = state.networks.lock().unwrap();
-        networks.refresh(true);
+        state.networks.lock().unwrap().refresh(true);
+        state.system.lock().unwrap().refresh_cpu_all();
     }
-    let mut sys = state.system.lock().unwrap();
-    sys.refresh_cpu_all();
-    drop(sys);
     thread::sleep(Duration::from_secs(1));
 
     thread::spawn(move || loop {
@@ -241,7 +203,6 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
         };
 
         let _ = app.emit("sys-info", &info);
-
         tick += 1;
         thread::sleep(Duration::from_secs(1));
     });
@@ -254,11 +215,7 @@ fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
     let sys = state.system.lock().unwrap();
     SystemInfo {
         cpu_usage,
-        cpu_model: sys
-            .cpus()
-            .first()
-            .map(|c| c.brand().to_string())
-            .unwrap_or_default(),
+        cpu_model: sys.cpus().first().map(|c| c.brand().to_string()).unwrap_or_default(),
         cpu_cores: sys.cpus().len(),
         memory_total: mem_total,
         memory_used: mem_used,
@@ -282,7 +239,6 @@ pub fn main() {
         disks: Mutex::new(disks),
         networks: Mutex::new(networks),
     });
-
     let state_clone = state.clone();
 
     tauri::Builder::default()
