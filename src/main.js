@@ -121,7 +121,8 @@ function updateNetDisplay() {
     const [dv, du] = fmtBytesUnit(iface.download);
     dom.netUp.textContent = uv + ' ' + uu + '/s';
     dom.netDn.textContent = dv + ' ' + du + '/s';
-    dom.netIfaceName.textContent = getActiveName();
+    const active = ifaceList.find(i => i.name === getActiveName());
+    dom.netIfaceName.textContent = active ? active.display + ' (' + active.name + ')' : getActiveName();
 }
 
 function renderPopup() {
@@ -131,7 +132,7 @@ function renderPopup() {
     ifaceList.forEach(iface => {
         const div = document.createElement('div');
         div.className = 'net-popup-item' + (iface.name === activeName ? ' active' : '');
-        div.textContent = iface.name;
+        div.textContent = iface.display + ' (' + iface.name + ')';
         div.addEventListener('click', (e) => {
             e.stopPropagation();
             selectedIface = iface.name;

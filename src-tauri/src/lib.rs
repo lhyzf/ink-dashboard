@@ -3,7 +3,6 @@
 
 use serde::Serialize;
 use sysinfo::{Disks, Networks, System};
-use std::collections::HashMap;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -13,8 +12,9 @@ use tauri::{AppHandle, Emitter};
 #[derive(Serialize, Clone)]
 pub struct NetInterface {
     pub name: String,
-    pub upload: u64,   // 本秒上传字节
-    pub download: u64, // 本秒下载字节
+    pub display: String, // 显示名（如 "Wi-Fi"）
+    pub upload: u64,     // 本秒上传字节
+    pub download: u64,   // 本秒下载字节
 }
 
 #[derive(Serialize, Clone)]
@@ -46,55 +46,38 @@ struct CachedInfo {
     disk_name: String,
 }
 
-/// 存储每个接口的上一次累计值
-struct NetState {
-    prev: HashMap<String, (u64, u64)>, // name -> (total_up, total_down)
+/// 接口名 → 显示名（参考 stats）
+fn iface_display_name(name: &str) -> &str {
+    if name.starts_with("en") {
+        // en0 通常是 Wi-Fi，en1 通常是 Ethernet
+        // 简单规则：en0 = Wi-Fi，其他 en* = Ethernet
+        if name == "en0" { "Wi-Fi" } else { "Ethernet" }
+    } else if name == "lo0" {
+        "Loopback"
+    } else if name.starts_with("utun") {
+        "VPN"
+    } else if name.starts_with("awdl") {
+        "AirDrop"
+    } else if name.starts_with("bridge") {
+        "Bridge"
+    } else if name.starts_with("vmenet") {
+        "VM"
+    } else if name.starts_with("llw") {
+        "LowLatency"
+    } else {
+        name
+    }
 }
 
-impl NetState {
-    fn new() -> Self {
-        Self {
-            prev: HashMap::new(),
-        }
-    }
-
-    /// 计算每个接口的每秒流量（delta）
-    fn update(&mut self, networks: &Networks) -> Vec<NetInterface> {
-        let mut result = Vec::new();
-
-        for (name, data) in networks.iter() {
-            let cur_up = data.transmitted();
-            let cur_down = data.received();
-
-            if let Some(&(prev_up, prev_down)) = self.prev.get(name) {
-                let up = cur_up.saturating_sub(prev_up);
-                let down = cur_down.saturating_sub(prev_down);
-                result.push(NetInterface {
-                    name: name.clone(),
-                    upload: up,
-                    download: down,
-                });
-            } else {
-                // 首次读取，delta 为 0
-                result.push(NetInterface {
-                    name: name.clone(),
-                    upload: 0,
-                    download: 0,
-                });
-            }
-
-            self.prev.insert(name.clone(), (cur_up, cur_down));
-        }
-
-        // 排序：物理接口（en*）优先，再按名称
-        result.sort_by(|a, b| {
-            let a_phys = a.name.starts_with("en");
-            let b_phys = b.name.starts_with("en");
-            b_phys.cmp(&a_phys).then_with(|| a.name.cmp(&b.name))
-        });
-
-        result
-    }
+/// 是否是需要过滤的虚拟接口
+fn should_filter(name: &str) -> bool {
+    // 过滤：lo0, awdl, llw, vmenet, bridge, utun
+    name == "lo0"
+        || name.starts_with("awdl")
+        || name.starts_with("llw")
+        || name.starts_with("vmenet")
+        || name.starts_with("bridge")
+        || name.starts_with("utun")
 }
 
 fn get_gpu_info() -> String {
@@ -147,19 +130,37 @@ fn get_gpu_usage() -> f32 {
     }
 }
 
-fn collect_fast(state: &AppState, net_state: &mut NetState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
+fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
     let mut sys = state.system.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
 
     sys.refresh_cpu_all();
     sys.refresh_memory();
+    // refresh 后 transmitted()/received() 就是自上次 refresh 以来的增量
     networks.refresh(true);
 
     let cpu_usage: Vec<f32> = sys.cpus().iter().map(|cpu| cpu.cpu_usage()).collect();
     let mem_total = sys.total_memory();
     let mem_used = sys.used_memory();
 
-    let net_list = net_state.update(&networks);
+    // sysinfo 的 transmitted()/received() 已经是 delta（本次 refresh 间隔内的字节数）
+    let mut net_list: Vec<NetInterface> = networks
+        .iter()
+        .filter(|(name, _)| !should_filter(name))
+        .map(|(name, data)| NetInterface {
+            name: name.clone(),
+            display: iface_display_name(name).to_string(),
+            upload: data.transmitted(),
+            download: data.received(),
+        })
+        .collect();
+
+    // 排序：en* 物理接口优先
+    net_list.sort_by(|a, b| {
+        let a_en = a.name.starts_with("en");
+        let b_en = b.name.starts_with("en");
+        b_en.cmp(&a_en).then_with(|| a.name.cmp(&b.name))
+    });
 
     (cpu_usage, mem_total, mem_used, net_list)
 }
@@ -204,18 +205,19 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
     let mut tick: u64 = 0;
     let mut disk_total: u64 = 0;
     let mut disk_used: u64 = 0;
-    let mut net_state = NetState::new();
 
-    // 首次读取初始化 net_state（丢弃首次 delta=0 的数据）
+    // 预热一次 refresh，让第一次 emit 的 delta 有基准
     {
         let mut networks = state.networks.lock().unwrap();
         networks.refresh(true);
-        net_state.update(&networks);
     }
+    let mut sys = state.system.lock().unwrap();
+    sys.refresh_cpu_all();
+    drop(sys);
     thread::sleep(Duration::from_secs(1));
 
     thread::spawn(move || loop {
-        let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state, &mut net_state);
+        let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
 
         if tick % 10 == 0 {
             let (t, u) = collect_disk(&state);
@@ -247,8 +249,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
 
 #[tauri::command]
 fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
-    let mut net_state = NetState::new();
-    let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state, &mut net_state);
+    let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
     let (disk_total, disk_used) = collect_disk(&state);
     let sys = state.system.lock().unwrap();
     SystemInfo {
