@@ -85,7 +85,7 @@ function fmtBytesUnit(b) {
 
 // === 状态 ===
 let prevNetUp = 0, prevNetDown = 0;
-let gpuModel = 'Apple M4';
+let gpuModel = '--';
 
 // === DOM 缓存 ===
 const $ = id => document.getElementById(id);
@@ -94,7 +94,7 @@ const dom = {
     gpuV: $('gpu-v'), gpuI: $('gpu-i'),
     memV: $('mem-v'), memB: $('mem-b'), memI: $('mem-i'),
     diskV: $('disk-v'), diskB: $('disk-b'), diskN: $('disk-n'),
-    netUp: $('net-up'), netDn: $('net-dn'),
+    netUp: $('net-up'), netDn: $('net-dn'), netN: $('net-n'),
 };
 
 // === 更新 UI ===
@@ -138,6 +138,7 @@ function updateUI(info) {
     const [dv, du] = fmtBytesUnit(dnRate);
     dom.netUp.textContent = uv + ' ' + uu + '/s';
     dom.netDn.textContent = dv + ' ' + du + '/s';
+    if (info.network_name) dom.netN.textContent = info.network_name;
 }
 
 // === 纯事件驱动 ===

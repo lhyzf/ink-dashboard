@@ -22,6 +22,7 @@ pub struct SystemInfo {
     pub disk_name: String,
     pub network_up: u64,
     pub network_down: u64,
+    pub network_name: String,
     pub gpu_model: String,
     pub gpu_usage: f32,
 }
@@ -91,7 +92,7 @@ fn get_gpu_usage() -> f32 {
     }
 }
 
-fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64) {
+fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64, String) {
     let mut sys = state.system.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
 
@@ -105,12 +106,20 @@ fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, u64, u64) {
 
     let mut total_up: u64 = 0;
     let mut total_down: u64 = 0;
-    for (_name, data) in networks.iter() {
+    let mut net_name = String::new();
+    for (name, data) in networks.iter() {
         total_up += data.transmitted();
         total_down += data.received();
+        // 取第一个非 lo 的有流量接口
+        if net_name.is_empty() && name != "lo0" && (data.transmitted() > 0 || data.received() > 0) {
+            net_name = name.clone();
+        }
+    }
+    if net_name.is_empty() {
+        net_name = "lo0".to_string();
     }
 
-    (cpu_usage, mem_total, mem_used, total_up, total_down)
+    (cpu_usage, mem_total, mem_used, total_up, total_down, net_name)
 }
 
 fn collect_disk(state: &AppState) -> (u64, u64) {
@@ -157,7 +166,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
     let mut disk_used: u64 = 0;
 
     thread::spawn(move || loop {
-        let (cpu_usage, mem_total, mem_used, net_up, net_down) = collect_fast(&state);
+        let (cpu_usage, mem_total, mem_used, net_up, net_down, net_name) = collect_fast(&state);
 
         if tick % 10 == 0 {
             let (t, u) = collect_disk(&state);
@@ -177,6 +186,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
             disk_name: cached.disk_name.clone(),
             network_up: net_up,
             network_down: net_down,
+            network_name: net_name.clone(),
             gpu_model: cached.gpu_model.clone(),
             gpu_usage: get_gpu_usage(),
         };
@@ -190,7 +200,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
 
 #[tauri::command]
 fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
-    let (cpu_usage, mem_total, mem_used, net_up, net_down) = collect_fast(&state);
+    let (cpu_usage, mem_total, mem_used, net_up, net_down, net_name) = collect_fast(&state);
     let (disk_total, disk_used) = collect_disk(&state);
     let sys = state.system.lock().unwrap();
     SystemInfo {
@@ -209,6 +219,7 @@ fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
         disk_name: String::new(),
         network_up: net_up,
         network_down: net_down,
+        network_name: net_name,
         gpu_model: get_gpu_info(),
         gpu_usage: get_gpu_usage(),
     }
