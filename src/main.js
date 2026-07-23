@@ -77,10 +77,13 @@ function drawChart(ctx, data, color) {
 // === 格式化 ===
 function fmtGB(b) { return b ? (b / 1073741824).toFixed(1) : '0'; }
 function fmtBytesUnit(b) {
-    if (!b) return ['0', 'B'];
-    const units = ['B','KB','MB','GB','TB'];
-    const i = Math.floor(Math.log(b) / Math.log(1024));
-    return [(b / Math.pow(1024, i)).toFixed(1), units[i]];
+    if (!b) return ['0', 'KB'];
+    // 最小单位 KB/s
+    const kb = b / 1024;
+    if (kb < 1024) return [kb.toFixed(1), 'KB'];
+    const mb = kb / 1024;
+    if (mb < 1024) return [mb.toFixed(1), 'MB'];
+    return [(mb / 1024).toFixed(1), 'GB'];
 }
 
 // === 状态 ===

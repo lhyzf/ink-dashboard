@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use sysinfo::{Disks, Networks, System};
+use std::collections::HashMap;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -44,18 +45,48 @@ struct CachedInfo {
     cpu_cores: usize,
     gpu_model: String,
     disk_name: String,
+    iface_names: HashMap<String, String>, // en0 → "Ethernet" 等
 }
 
-fn iface_display_name(name: &str) -> &str {
-    if name.starts_with("en") {
-        if name == "en0" { "Wi-Fi" } else { "Ethernet" }
-    } else if name == "lo0" { "Loopback" }
-    else if name.starts_with("utun") { "VPN" }
-    else if name.starts_with("awdl") { "AirDrop" }
-    else if name.starts_with("bridge") { "Bridge" }
-    else if name.starts_with("vmenet") { "VM" }
-    else if name.starts_with("llw") { "LowLatency" }
-    else { name }
+/// 通过 networksetup 获取接口真实名称
+fn get_iface_names() -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    let output = Command::new("networksetup")
+        .args(["-listallhardwareports"])
+        .output();
+
+    if let Ok(output) = output {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let mut port_name = String::new();
+        for line in stdout.lines() {
+            if let Some(name) = line.strip_prefix("Hardware Port: ") {
+                port_name = name.trim().to_string();
+            } else if let Some(dev) = line.strip_prefix("Device: ") {
+                let dev = dev.trim().to_string();
+                if !port_name.is_empty() {
+                    map.insert(dev, port_name.clone());
+                    port_name.clear();
+                }
+            }
+        }
+    }
+    map
+}
+
+fn iface_display(name: &str, cache: &HashMap<String, String>) -> String {
+    if let Some(display) = cache.get(name) {
+        display.clone()
+    } else {
+        // 兜底：按类型猜测
+        if name.starts_with("en") { "Ethernet".to_string() }
+        else if name == "lo0" { "Loopback".to_string() }
+        else if name.starts_with("utun") { "VPN".to_string() }
+        else if name.starts_with("awdl") { "AirDrop".to_string() }
+        else if name.starts_with("bridge") { "Bridge".to_string() }
+        else if name.starts_with("vmenet") { "VM".to_string() }
+        else if name.starts_with("llw") { "LowLatency".to_string() }
+        else { name.to_string() }
+    }
 }
 
 fn get_gpu_info() -> String {
@@ -106,7 +137,7 @@ fn get_gpu_usage() -> f32 {
     }
 }
 
-fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
+fn collect_fast(state: &AppState, iface_names: &HashMap<String, String>) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
     let mut sys = state.system.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
 
@@ -118,18 +149,16 @@ fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
     let mem_total = sys.total_memory();
     let mem_used = sys.used_memory();
 
-    // transmitted()/received() 已经是 delta（本次 refresh 间隔内的字节数）
     let mut net_list: Vec<NetInterface> = networks
         .iter()
         .map(|(name, data)| NetInterface {
             name: name.clone(),
-            display: iface_display_name(name).to_string(),
+            display: iface_display(name, iface_names),
             upload: data.transmitted(),
             download: data.received(),
         })
         .collect();
 
-    // 排序：en* 物理接口优先
     net_list.sort_by(|a, b| {
         let a_en = a.name.starts_with("en");
         let b_en = b.name.starts_with("en");
@@ -164,14 +193,20 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
                 .map(|d| d.name().to_str().unwrap_or("Unknown").to_string())
                 .unwrap_or_else(|| "No disk".to_string())
         };
-        CachedInfo { cpu_model, cpu_cores, gpu_model: get_gpu_info(), disk_name }
+        CachedInfo {
+            cpu_model,
+            cpu_cores,
+            gpu_model: get_gpu_info(),
+            disk_name,
+            iface_names: get_iface_names(),
+        }
     };
 
     let mut tick: u64 = 0;
     let mut disk_total: u64 = 0;
     let mut disk_used: u64 = 0;
 
-    // 预热：先 refresh 一次，等 1 秒，让第一次 emit 有正确的 delta
+    // 预热
     {
         state.networks.lock().unwrap().refresh(true);
         state.system.lock().unwrap().refresh_cpu_all();
@@ -179,7 +214,7 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
     thread::sleep(Duration::from_secs(1));
 
     thread::spawn(move || loop {
-        let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
+        let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state, &cached.iface_names);
 
         if tick % 10 == 0 {
             let (t, u) = collect_disk(&state);
@@ -210,7 +245,8 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
 
 #[tauri::command]
 fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
-    let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
+    let iface_names = get_iface_names();
+    let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state, &iface_names);
     let (disk_total, disk_used) = collect_disk(&state);
     let sys = state.system.lock().unwrap();
     SystemInfo {
