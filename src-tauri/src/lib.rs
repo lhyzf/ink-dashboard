@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use sysinfo::{Disks, Networks, System};
+use std::collections::HashMap;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -12,8 +13,8 @@ use tauri::{AppHandle, Emitter};
 #[derive(Serialize, Clone)]
 pub struct NetInterface {
     pub name: String,
-    pub total_up: u64,
-    pub total_down: u64,
+    pub upload: u64,   // 本秒上传字节
+    pub download: u64, // 本秒下载字节
 }
 
 #[derive(Serialize, Clone)]
@@ -43,6 +44,57 @@ struct CachedInfo {
     cpu_cores: usize,
     gpu_model: String,
     disk_name: String,
+}
+
+/// 存储每个接口的上一次累计值
+struct NetState {
+    prev: HashMap<String, (u64, u64)>, // name -> (total_up, total_down)
+}
+
+impl NetState {
+    fn new() -> Self {
+        Self {
+            prev: HashMap::new(),
+        }
+    }
+
+    /// 计算每个接口的每秒流量（delta）
+    fn update(&mut self, networks: &Networks) -> Vec<NetInterface> {
+        let mut result = Vec::new();
+
+        for (name, data) in networks.iter() {
+            let cur_up = data.transmitted();
+            let cur_down = data.received();
+
+            if let Some(&(prev_up, prev_down)) = self.prev.get(name) {
+                let up = cur_up.saturating_sub(prev_up);
+                let down = cur_down.saturating_sub(prev_down);
+                result.push(NetInterface {
+                    name: name.clone(),
+                    upload: up,
+                    download: down,
+                });
+            } else {
+                // 首次读取，delta 为 0
+                result.push(NetInterface {
+                    name: name.clone(),
+                    upload: 0,
+                    download: 0,
+                });
+            }
+
+            self.prev.insert(name.clone(), (cur_up, cur_down));
+        }
+
+        // 排序：物理接口（en*）优先，再按名称
+        result.sort_by(|a, b| {
+            let a_phys = a.name.starts_with("en");
+            let b_phys = b.name.starts_with("en");
+            b_phys.cmp(&a_phys).then_with(|| a.name.cmp(&b.name))
+        });
+
+        result
+    }
 }
 
 fn get_gpu_info() -> String {
@@ -95,7 +147,7 @@ fn get_gpu_usage() -> f32 {
     }
 }
 
-fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
+fn collect_fast(state: &AppState, net_state: &mut NetState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
     let mut sys = state.system.lock().unwrap();
     let mut networks = state.networks.lock().unwrap();
 
@@ -107,20 +159,7 @@ fn collect_fast(state: &AppState) -> (Vec<f32>, u64, u64, Vec<NetInterface>) {
     let mem_total = sys.total_memory();
     let mem_used = sys.used_memory();
 
-    let mut net_list: Vec<NetInterface> = networks
-        .iter()
-        .map(|(name, data)| NetInterface {
-            name: name.clone(),
-            total_up: data.transmitted(),
-            total_down: data.received(),
-        })
-        .collect();
-    // 排序：非 lo 接口优先，再按名称
-    net_list.sort_by(|a, b| {
-        let a_lo = a.name == "lo0";
-        let b_lo = b.name == "lo0";
-        a_lo.cmp(&b_lo).then_with(|| a.name.cmp(&b.name))
-    });
+    let net_list = net_state.update(&networks);
 
     (cpu_usage, mem_total, mem_used, net_list)
 }
@@ -165,9 +204,18 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
     let mut tick: u64 = 0;
     let mut disk_total: u64 = 0;
     let mut disk_used: u64 = 0;
+    let mut net_state = NetState::new();
+
+    // 首次读取初始化 net_state（丢弃首次 delta=0 的数据）
+    {
+        let mut networks = state.networks.lock().unwrap();
+        networks.refresh(true);
+        net_state.update(&networks);
+    }
+    thread::sleep(Duration::from_secs(1));
 
     thread::spawn(move || loop {
-        let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
+        let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state, &mut net_state);
 
         if tick % 10 == 0 {
             let (t, u) = collect_disk(&state);
@@ -199,7 +247,8 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
 
 #[tauri::command]
 fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
-    let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state);
+    let mut net_state = NetState::new();
+    let (cpu_usage, mem_total, mem_used, network_list) = collect_fast(&state, &mut net_state);
     let (disk_total, disk_used) = collect_disk(&state);
     let sys = state.system.lock().unwrap();
     SystemInfo {

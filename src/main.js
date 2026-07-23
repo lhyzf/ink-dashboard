@@ -85,8 +85,7 @@ function fmtBytesUnit(b) {
 
 // === 状态 ===
 let gpuModel = '--';
-let prevNetUp = 0, prevNetDown = 0;
-let selectedIface = null;  // null = 自动选第一个非 lo
+let selectedIface = null;
 let ifaceList = [];
 
 // === DOM 缓存 ===
@@ -102,12 +101,36 @@ const dom = {
 };
 
 // === 网络接口选择器 ===
+function getActiveName() {
+    if (selectedIface) return selectedIface;
+    if (ifaceList.length > 0) {
+        const en = ifaceList.find(i => i.name.startsWith('en'));
+        return en ? en.name : ifaceList[0].name;
+    }
+    return '--';
+}
+
+function getActiveData() {
+    const name = getActiveName();
+    return ifaceList.find(i => i.name === name) || { upload: 0, download: 0 };
+}
+
+function updateNetDisplay() {
+    const iface = getActiveData();
+    const [uv, uu] = fmtBytesUnit(iface.upload);
+    const [dv, du] = fmtBytesUnit(iface.download);
+    dom.netUp.textContent = uv + ' ' + uu + '/s';
+    dom.netDn.textContent = dv + ' ' + du + '/s';
+    dom.netIfaceName.textContent = getActiveName();
+}
+
 function renderPopup() {
     const popup = dom.netPopup;
     popup.innerHTML = '';
+    const activeName = getActiveName();
     ifaceList.forEach(iface => {
         const div = document.createElement('div');
-        div.className = 'net-popup-item' + (iface.name === getActiveName() ? ' active' : '');
+        div.className = 'net-popup-item' + (iface.name === activeName ? ' active' : '');
         div.textContent = iface.name;
         div.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -119,41 +142,12 @@ function renderPopup() {
     });
 }
 
-function getActiveName() {
-    if (selectedIface) return selectedIface;
-    if (ifaceList.length > 0) {
-        const nonLo = ifaceList.find(i => i.name !== 'lo0');
-        return nonLo ? nonLo.name : ifaceList[0].name;
-    }
-    return '--';
-}
-
-function getActiveData() {
-    const name = getActiveName();
-    return ifaceList.find(i => i.name === name) || { total_up: 0, total_down: 0 };
-}
-
-function updateNetDisplay() {
-    const iface = getActiveData();
-    const upRate = Math.max(0, iface.total_up - prevNetUp);
-    const dnRate = Math.max(0, iface.total_down - prevNetDown);
-    prevNetUp = iface.total_up;
-    prevNetDown = iface.total_down;
-    const [uv, uu] = fmtBytesUnit(upRate);
-    const [dv, du] = fmtBytesUnit(dnRate);
-    dom.netUp.textContent = uv + ' ' + uu + '/s';
-    dom.netDn.textContent = dv + ' ' + du + '/s';
-    dom.netIfaceName.textContent = getActiveName();
-}
-
-// 点击切换弹窗
 dom.netIface.addEventListener('click', (e) => {
     e.stopPropagation();
     renderPopup();
     dom.netPopup.classList.toggle('open');
 });
 
-// 点击外部关闭弹窗
 document.addEventListener('click', () => {
     dom.netPopup.classList.remove('open');
 });
@@ -191,7 +185,6 @@ function updateUI(info) {
         dom.diskN.textContent = info.disk_name + ' · ' + pct + '% used';
     }
 
-    // 网络
     if (info.network_list?.length) {
         ifaceList = info.network_list;
     }
