@@ -227,7 +227,7 @@ function updateUI(info) {
         cpuHistory.push(avg);
         if (cpuHistory.length > MAX_POINTS) cpuHistory.shift();
         dom.cpuV.textContent = avg.toFixed(1) + '%';
-        drawChart(cpuCtx, cpuHistory, '#333');
+        drawChart(cpuCtx, cpuHistory, '#888');
     }
     dom.cpuI.textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
 
@@ -236,7 +236,7 @@ function updateUI(info) {
     gpuHistory.push(gv);
     if (gpuHistory.length > MAX_POINTS) gpuHistory.shift();
     dom.gpuV.textContent = Math.round(gv) + '%';
-    drawChart(gpuCtx, gpuHistory, '#444');
+    drawChart(gpuCtx, gpuHistory, '#888');
     dom.gpuI.textContent = gpuModel;
 
     if (info.memory_total > 0) {
