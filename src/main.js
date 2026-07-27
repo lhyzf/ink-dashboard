@@ -37,7 +37,6 @@ function initChart(cv) {
     ctx.scale(DPR, DPR);
     return ctx;
 }
-
 const cpuCtx = initChart(document.getElementById('cpu-c'));
 const gpuCtx = initChart(document.getElementById('gpu-c'));
 
@@ -78,7 +77,6 @@ function drawChart(ctx, data, color) {
 function fmtGB(b) { return b ? (b / 1073741824).toFixed(1) : '0'; }
 function fmtBytesUnit(b) {
     if (!b) return ['0', 'KB'];
-    // 最小单位 KB/s
     const kb = b / 1024;
     if (kb < 1024) return [kb.toFixed(1), 'KB'];
     const mb = kb / 1024;
@@ -91,6 +89,11 @@ let gpuModel = '--';
 let selectedIface = null;
 let ifaceList = [];
 
+// === 数据源管理 ===
+const sources = [{ name: '本地', url: null }]; // url=null 表示本地 Tauri 事件
+let activeSourceIdx = 0;
+let remoteTimer = null;
+
 // === DOM 缓存 ===
 const $ = id => document.getElementById(id);
 const dom = {
@@ -101,6 +104,10 @@ const dom = {
     netUp: $('net-up'), netDn: $('net-dn'),
     netIface: $('net-iface'), netIfaceName: $('net-iface-name'),
     netPopup: $('net-popup'),
+    sourceIndicator: $('source-indicator'),
+    sourceDot: $('source-dot'),
+    sourceName: $('source-name'),
+    sourcePopup: $('source-popup'),
 };
 
 // === 网络接口选择器 ===
@@ -128,13 +135,13 @@ function updateNetDisplay() {
     dom.netIfaceName.textContent = active ? active.display + ' (' + active.name + ')' : getActiveName();
 }
 
-function renderPopup() {
+function renderIfacePopup() {
     const popup = dom.netPopup;
     popup.innerHTML = '';
     const activeName = getActiveName();
     ifaceList.forEach(iface => {
         const div = document.createElement('div');
-        div.className = 'net-popup-item' + (iface.name === activeName ? ' active' : '');
+        div.className = 'popup-item' + (iface.name === activeName ? ' active' : '');
         div.textContent = iface.display + ' (' + iface.name + ')';
         div.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -148,12 +155,111 @@ function renderPopup() {
 
 dom.netIface.addEventListener('click', (e) => {
     e.stopPropagation();
-    renderPopup();
+    renderIfacePopup();
     dom.netPopup.classList.toggle('open');
 });
 
+// === 数据源切换 ===
+function renderSourcePopup() {
+    const popup = dom.sourcePopup;
+    popup.innerHTML = '';
+    sources.forEach((src, i) => {
+        const div = document.createElement('div');
+        div.className = 'popup-item' + (i === activeSourceIdx ? ' active' : '');
+        div.textContent = src.name;
+        div.addEventListener('click', (e) => {
+            e.stopPropagation();
+            switchSource(i);
+            popup.classList.remove('open');
+        });
+        popup.appendChild(div);
+    });
+    // "添加远程源" 选项
+    const addDiv = document.createElement('div');
+    addDiv.className = 'popup-item add-source';
+    addDiv.textContent = '+ 添加远程采集端...';
+    addDiv.addEventListener('click', (e) => {
+        e.stopPropagation();
+        popup.classList.remove('open');
+        addRemoteSource();
+    });
+    popup.appendChild(addDiv);
+}
+
+function switchSource(idx) {
+    activeSourceIdx = idx;
+    const src = sources[idx];
+    dom.sourceName.textContent = src.name;
+    dom.sourceDot.className = 'dot' + (src.url ? ' remote' : '');
+
+    // 停止旧的远程轮询
+    if (remoteTimer) {
+        clearInterval(remoteTimer);
+        remoteTimer = null;
+    }
+
+    // 清空历史
+    cpuHistory.length = 0;
+    gpuHistory.length = 0;
+    gpuModel = '--';
+    selectedIface = null;
+    ifaceList = [];
+
+    if (src.url) {
+        // 远程模式：HTTP 轮询
+        startRemotePolling(src.url);
+    }
+    // 本地模式不需要特殊处理，Tauri 事件监听已在运行
+}
+
+function startRemotePolling(url) {
+    const poll = async () => {
+        try {
+            const resp = await fetch(url + '/api/info');
+            if (!resp.ok) return;
+            const info = await resp.json();
+            updateUI(info);
+        } catch (e) {
+            // 连接失败，静默重试
+        }
+    };
+    poll();
+    remoteTimer = setInterval(poll, 1000);
+}
+
+function addRemoteSource() {
+    const url = prompt('输入采集端地址（如 http://192.168.1.100:8420）');
+    if (!url) return;
+    // 验证连接
+    fetch(url + '/api/info')
+        .then(r => r.json())
+        .then(() => {
+            const name = new URL(url).hostname;
+            sources.push({ name, url });
+            switchSource(sources.length - 1);
+        })
+        .catch(() => alert('无法连接到 ' + url));
+}
+
+// 定位弹窗到指示器下方
+function positionSourcePopup() {
+    const rect = dom.sourceIndicator.getBoundingClientRect();
+    dom.sourcePopup.style.left = rect.left + 'px';
+    dom.sourcePopup.style.top = (rect.bottom + 4) + 'px';
+    dom.sourcePopup.style.minWidth = rect.width + 'px';
+}
+
+dom.sourceIndicator.addEventListener('click', (e) => {
+    e.stopPropagation();
+    positionSourcePopup();
+    renderSourcePopup();
+    dom.sourcePopup.classList.toggle('open');
+});
+
+// 点击外部关闭所有弹窗
 document.addEventListener('click', () => {
     dom.netPopup.classList.remove('open');
+    dom.sourcePopup.classList.remove('open');
 });
 
 // === 更新 UI ===
@@ -195,10 +301,17 @@ function updateUI(info) {
     updateNetDisplay();
 }
 
-// === 纯事件驱动 ===
+// === 启动：本地 Tauri 事件 ===
 (async () => {
-    const { listen } = window.__TAURI__.event;
-    await listen('sys-info', (event) => {
-        updateUI(event.payload);
-    });
+    try {
+        const { listen } = window.__TAURI__.event;
+        await listen('sys-info', (event) => {
+            // 只在本地模式下更新
+            if (!sources[activeSourceIdx].url) {
+                updateUI(event.payload);
+            }
+        });
+    } catch (e) {
+        dom.cpuI.textContent = '事件监听失败: ' + (e.message || e);
+    }
 })();
