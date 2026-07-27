@@ -254,6 +254,10 @@ function updateUI(info) {
 
     if (info.network_list?.length) {
         ifaceList = info.network_list;
+        // 验证当前选中接口是否在新列表中，不在则重置
+        if (selectedIface && !ifaceList.find(i => i.name === selectedIface)) {
+            selectedIface = null;
+        }
     }
     updateNetDisplay();
 }
