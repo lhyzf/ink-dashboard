@@ -227,7 +227,7 @@ function updateUI(info) {
         cpuHistory.push(avg);
         if (cpuHistory.length > MAX_POINTS) cpuHistory.shift();
         dom.cpuV.textContent = avg.toFixed(1) + '%';
-        drawChart(cpuCtx, cpuHistory, '#000');
+        drawChart(cpuCtx, cpuHistory, '#333');
     }
     dom.cpuI.textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
 
