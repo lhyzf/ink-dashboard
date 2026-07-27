@@ -4,17 +4,34 @@
 pub mod collector_core;
 
 use collector_core::{CollectorState, SystemInfo};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
+
+#[derive(Deserialize)]
+struct PushPayload {
+    hostname: Option<String>,
+    info: SystemInfo,
+}
+
+#[derive(Serialize, Clone)]
+struct SourceEntry {
+    id: String,
+    name: String,
+    info: SystemInfo,
+}
 
 struct AppState {
     collector: Mutex<CollectorState>,
+    remote_sources: Mutex<HashMap<String, SourceEntry>>,
+    active_source: Mutex<String>,
 }
 
-fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
-    // 预热
+/// 启动本地采集线程
+fn spawn_local_collector(app: AppHandle, state: Arc<AppState>) {
     {
         let mut c = state.collector.lock().unwrap();
         c.warmup();
@@ -26,30 +43,145 @@ fn spawn_collector(app: AppHandle, state: Arc<AppState>) {
             let mut c = state.collector.lock().unwrap();
             c.collect()
         };
-        let _ = app.emit("sys-info", &info);
+        {
+            let mut sources = state.remote_sources.lock().unwrap();
+            sources.insert("__local__".to_string(), SourceEntry {
+                id: "__local__".to_string(),
+                name: "本地".to_string(),
+                info: info.clone(),
+            });
+        }
+        let active = state.active_source.lock().unwrap().clone();
+        if active == "__local__" {
+            let _ = app.emit("sys-info", &info);
+        }
         thread::sleep(Duration::from_secs(1));
     });
 }
 
+/// 启动 HTTP 接收服务器（在 setup 中调用，可拿到 AppHandle）
+fn spawn_http_receiver(app: AppHandle, state: Arc<AppState>, port: u16) {
+    let server = tiny_http::Server::http(format!("0.0.0.0:{}", port)).unwrap();
+    eprintln!("[receiver] listening on 0.0.0.0:{}", port);
+
+    for mut request in server.incoming_requests() {
+        let url = request.url().to_string();
+        let method = request.method().clone();
+
+        if url == "/api/push" && method == tiny_http::Method::Post {
+            let mut body = String::new();
+            let _ = request.as_reader().read_to_string(&mut body);
+
+            if let Ok(payload) = serde_json::from_str::<PushPayload>(&body) {
+                let remote_ip = request.remote_addr()
+                    .map(|a| a.ip().to_string())
+                    .unwrap_or_else(|| "unknown".to_string());
+                let hostname = payload.hostname.unwrap_or_else(|| remote_ip.clone());
+                let source_id = remote_ip.clone();
+
+                {
+                    let mut sources = state.remote_sources.lock().unwrap();
+                    sources.insert(source_id.clone(), SourceEntry {
+                        id: source_id.clone(),
+                        name: hostname,
+                        info: payload.info.clone(),
+                    });
+                }
+
+                let active = state.active_source.lock().unwrap().clone();
+                if active == source_id {
+                    let _ = app.emit("sys-info", &payload.info);
+                }
+
+                let response = tiny_http::Response::from_string("OK")
+                    .with_header("Access-Control-Allow-Origin: *"
+                        .parse::<tiny_http::Header>().unwrap());
+                let _ = request.respond(response);
+            } else {
+                let _ = request.respond(
+                    tiny_http::Response::from_string("Bad Request").with_status_code(400)
+                );
+            }
+        } else if url == "/api/sources" {
+            let sources = state.remote_sources.lock().unwrap();
+            let list: Vec<serde_json::Value> = sources.values().map(|s| {
+                serde_json::json!({"id": s.id, "name": s.name})
+            }).collect();
+            let body = serde_json::to_string(&list).unwrap_or_default();
+            let response = tiny_http::Response::from_string(body)
+                .with_header("Content-Type: application/json"
+                    .parse::<tiny_http::Header>().unwrap())
+                .with_header("Access-Control-Allow-Origin: *"
+                    .parse::<tiny_http::Header>().unwrap());
+            let _ = request.respond(response);
+        } else if method == tiny_http::Method::Options {
+            let response = tiny_http::Response::from_string("")
+                .with_header("Access-Control-Allow-Origin: *"
+                    .parse::<tiny_http::Header>().unwrap())
+                .with_header("Access-Control-Allow-Methods: GET, POST, OPTIONS"
+                    .parse::<tiny_http::Header>().unwrap())
+                .with_header("Access-Control-Allow-Headers: Content-Type"
+                    .parse::<tiny_http::Header>().unwrap());
+            let _ = request.respond(response);
+        } else {
+            let _ = request.respond(
+                tiny_http::Response::from_string("Not Found").with_status_code(404)
+            );
+        }
+    }
+}
+
 #[tauri::command]
-fn get_system_info(state: tauri::State<Arc<AppState>>) -> SystemInfo {
-    let mut c = state.collector.lock().unwrap();
-    c.collect()
+fn get_sources(state: tauri::State<Arc<AppState>>) -> Vec<serde_json::Value> {
+    let sources = state.remote_sources.lock().unwrap();
+    sources.values().map(|s| {
+        serde_json::json!({"id": s.id, "name": s.name})
+    }).collect()
+}
+
+#[tauri::command]
+fn set_active_source(state: tauri::State<Arc<AppState>>, source_id: String) {
+    let mut active = state.active_source.lock().unwrap();
+    *active = source_id;
+}
+
+#[tauri::command]
+fn get_source_info(state: tauri::State<Arc<AppState>>, source_id: String) -> Option<SystemInfo> {
+    let sources = state.remote_sources.lock().unwrap();
+    sources.get(&source_id).map(|s| s.info.clone())
 }
 
 pub fn main() {
+    let receiver_port: u16 = std::env::args()
+        .find(|a| a.starts_with("--receiver-port="))
+        .and_then(|a| a.strip_prefix("--receiver-port=").map(|p| p.to_string()))
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8420);
+
     let state = Arc::new(AppState {
         collector: Mutex::new(CollectorState::new()),
+        remote_sources: Mutex::new(HashMap::new()),
+        active_source: Mutex::new("__local__".to_string()),
     });
-    let state_clone = state.clone();
+
+    let state_for_setup = state.clone();
 
     tauri::Builder::default()
         .manage(state)
         .setup(move |app| {
-            spawn_collector(app.handle().clone(), state_clone);
+            let app_handle = app.handle().clone();
+            spawn_local_collector(app_handle.clone(), state_for_setup.clone());
+
+            // HTTP 接收服务器在后台线程，传入 app handle 以便 emit
+            thread::spawn(move || {
+                spawn_http_receiver(app_handle, state_for_setup, receiver_port);
+            });
+
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_system_info])
+        .invoke_handler(tauri::generate_handler![
+            get_sources, set_active_source, get_source_info
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,9 +1,9 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sysinfo::{Disks, Networks, System};
 use std::collections::HashMap;
 use std::process::Command;
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct NetInterface {
     pub name: String,
     pub display: String,
@@ -11,7 +11,7 @@ pub struct NetInterface {
     pub download: u64,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct SystemInfo {
     pub cpu_usage: Vec<f32>,
     pub cpu_model: String,

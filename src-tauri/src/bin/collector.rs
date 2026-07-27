@@ -1,85 +1,58 @@
 use ink_dashboard_lib::collector_core::CollectorState;
-use std::io::{Read, Write};
-use std::net::TcpListener;
-use std::sync::{Arc, Mutex};
+use std::io::Write;
+use std::net::TcpStream;
 use std::thread;
 use std::time::Duration;
 
 fn main() {
-    let port: u16 = std::env::args()
-        .find(|a| a.starts_with("--port="))
-        .and_then(|a| a.strip_prefix("--port=").map(|p| p.to_string()))
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8420);
+    let target = std::env::args()
+        .find(|a| a.starts_with("--target="))
+        .and_then(|a| a.strip_prefix("--target=").map(|s| s.to_string()))
+        .unwrap_or_else(|| {
+            eprintln!("用法: ink-collector --target=<展示端地址:端口>");
+            eprintln!("示例: ink-collector --target=192.168.1.100:8420");
+            std::process::exit(1);
+        });
 
-    let state = Arc::new(Mutex::new(CollectorState::new()));
+    let hostname = hostname::get()
+        .map(|h| h.to_string_lossy().to_string())
+        .unwrap_or_else(|_| "unknown".to_string());
 
-    // 预热
-    {
-        let mut c = state.lock().unwrap();
-        c.warmup();
-    }
+    let mut state = CollectorState::new();
+    state.warmup();
     thread::sleep(Duration::from_secs(1));
 
-    // 后台线程每秒采集，缓存最新 JSON
-    let latest_json = Arc::new(Mutex::new(String::new()));
-    {
-        let state = state.clone();
-        let latest_json = latest_json.clone();
-        thread::spawn(move || loop {
-            let info = {
-                let mut c = state.lock().unwrap();
-                c.collect()
-            };
-            let json = serde_json::to_string(&info).unwrap_or_default();
-            *latest_json.lock().unwrap() = json;
-            thread::sleep(Duration::from_secs(1));
+    println!("[ink-collector] pushing to {} as '{}'", target, hostname);
+
+    loop {
+        let info = state.collect();
+        let mut payload = serde_json::json!({
+            "hostname": hostname,
+            "info": info,
         });
-    }
+        // 用 serde_json 直接序列化整个 payload
+        let body = serde_json::to_string(&payload).unwrap_or_default();
 
-    let listener = TcpListener::bind(format!("0.0.0.0:{}", port)).unwrap();
-    println!("[ink-collector] listening on 0.0.0.0:{}", port);
+        match TcpStream::connect(&target) {
+            Ok(mut stream) => {
+                let request = format!(
+                    "POST /api/push HTTP/1.1\r\n\
+                     Host: {}\r\n\
+                     Content-Type: application/json\r\n\
+                     Content-Length: {}\r\n\
+                     \r\n\
+                     {}",
+                    target, body.len(), body
+                );
+                let _ = stream.write_all(request.as_bytes());
+                // 读响应（简单处理）
+                let _ = stream.flush();
+            }
+            Err(e) => {
+                eprintln!("[ink-collector] connect error: {}", e);
+            }
+        }
 
-    for stream in listener.incoming() {
-        let latest_json = latest_json.clone();
-        thread::spawn(move || {
-            let mut stream = match stream {
-                Ok(s) => s,
-                Err(_) => return,
-            };
-
-            let mut buf = [0u8; 4096];
-            let n = match stream.read(&mut buf) {
-                Ok(n) if n > 0 => n,
-                _ => return,
-            };
-            let request = String::from_utf8_lossy(&buf[..n]);
-
-            let (status, content_type, body) = if request.starts_with("GET /api/info") {
-                let json = latest_json.lock().unwrap().clone();
-                ("200 OK", "application/json", json)
-            } else if request.starts_with("GET /api/interfaces") {
-                // 只返回接口列表
-                let json = latest_json.lock().unwrap().clone();
-                if let Ok(info) = serde_json::from_str::<serde_json::Value>(&json) {
-                    if let Some(list) = info.get("network_list") {
-                        let interfaces = serde_json::to_string(list).unwrap_or_default();
-                        ("200 OK", "application/json", interfaces)
-                    } else {
-                        ("200 OK", "application/json", "[]".to_string())
-                    }
-                } else {
-                    ("200 OK", "application/json", "[]".to_string())
-                }
-            } else {
-                ("404 Not Found", "text/plain", "Not Found".to_string())
-            };
-
-            let response = format!(
-                "HTTP/1.1 {}\r\nContent-Type: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET\r\nContent-Length: {}\r\n\r\n{}",
-                status, content_type, body.len(), body
-            );
-            let _ = stream.write_all(response.as_bytes());
-        });
+        thread::sleep(Duration::from_secs(1));
     }
 }
