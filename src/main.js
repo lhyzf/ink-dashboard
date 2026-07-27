@@ -202,7 +202,8 @@ async function switchSource(id, name) {
 
 function positionSourcePopup() {
     const rect = dom.sourceIndicator.getBoundingClientRect();
-    dom.sourcePopup.style.left = rect.left + 'px';
+    dom.sourcePopup.style.right = (window.innerWidth - rect.right) + 'px';
+    dom.sourcePopup.style.left = 'auto';
     dom.sourcePopup.style.top = (rect.bottom + 4) + 'px';
     dom.sourcePopup.style.minWidth = rect.width + 'px';
 }
