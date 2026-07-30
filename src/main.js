@@ -100,7 +100,7 @@ const dom = {
     netUp: $('net-up'), netDn: $('net-dn'),
     netIface: $('net-iface'), netIfaceName: $('net-iface-name'),
     netPopup: $('net-popup'),
-    sourceIndicator: $('source-indicator'),
+    sourceSelector: $('source-selector'),
     sourceDot: $('source-dot'),
     sourceName: $('source-name'),
     sourcePopup: $('source-popup'),
@@ -200,17 +200,8 @@ async function switchSource(id, name) {
     }
 }
 
-function positionSourcePopup() {
-    const rect = dom.sourceIndicator.getBoundingClientRect();
-    dom.sourcePopup.style.right = (window.innerWidth - rect.right) + 'px';
-    dom.sourcePopup.style.left = 'auto';
-    dom.sourcePopup.style.top = (rect.bottom + 4) + 'px';
-    dom.sourcePopup.style.minWidth = rect.width + 'px';
-}
-
-dom.sourceIndicator.addEventListener('click', (e) => {
+dom.sourceSelector.addEventListener('click', (e) => {
     e.stopPropagation();
-    positionSourcePopup();
     refreshSourceList();
     dom.sourcePopup.classList.toggle('open');
 });

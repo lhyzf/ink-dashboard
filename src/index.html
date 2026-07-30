@@ -43,9 +43,27 @@
             left: 860px; top: 30px;
             width: 390px; height: 330px;
             padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
         }
+        .mem-disk-box .source-row {
+            display: flex;
+            align-items: center;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e0e0e0;
+            margin-bottom: 10px;
+        }
+        .mem-disk-box .source-row .dot {
+            display: inline-block;
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #4caf50;
+            margin-right: 6px;
+        }
+        .mem-disk-box .source-row .dot.remote { background: #ff9800; }
+        .mem-disk-box .source-row .selector { margin-top: 0; }
         .mem-disk-box .half {
-            height: 137px;
+            flex: 1;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -139,38 +157,10 @@
         .popup-item:hover { background: #f5f5f5; }
         .popup-item.active { background: #eee; font-weight: 600; }
         .popup-item.add-source { color: #0066cc; border-top: 1px solid #eee; }
-        
-        /* 数据源指示器 */
-        .source-indicator {
-            position: absolute;
-            top: 10px; right: 10px;
-            font-size: 11px; color: #aaa;
-            cursor: pointer;
-            padding: 4px 10px;
-            border-radius: 4px;
-            background: transparent;
-            transition: background 0.2s;
-        }
-        .source-indicator:hover { background: #f0f0f0; }
-        .source-indicator .dot {
-            display: inline-block;
-            width: 6px; height: 6px;
-            border-radius: 50%;
-            margin-right: 4px;
-            background: #4caf50;
-        }
-        .source-indicator .dot.remote { background: #ff9800; }
     </style>
 </head>
 <body>
     <div id="canvas">
-        <!-- 数据源切换 -->
-        <div class="source-indicator" id="source-indicator">
-            <span class="dot" id="source-dot"></span>
-            <span id="source-name">本地</span>
-        </div>
-        <div class="popup" id="source-popup" style="position:fixed; top:auto; bottom:auto;"></div>
-
         <div class="panel time-box">
             <div class="time" id="time">00:00:00</div>
             <div class="date" id="date">2025-01-01</div>
@@ -178,6 +168,13 @@
         </div>
         
         <div class="panel mem-disk-box">
+            <div class="source-row">
+                <span class="dot" id="source-dot"></span>
+                <div class="selector" id="source-selector">
+                    <span id="source-name">本地</span>
+                    <div class="popup" id="source-popup"></div>
+                </div>
+            </div>
             <div class="half">
                 <div class="box-title">MEMORY</div>
                 <div class="box-value" id="mem-v">-- / -- GB</div>
