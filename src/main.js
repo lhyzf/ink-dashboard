@@ -175,7 +175,18 @@ async function refreshSourceList() {
 function renderSourcePopup(list) {
     const popup = dom.sourcePopup;
     popup.innerHTML = '';
-    (list || []).forEach(src => {
+    const sorted = (list || []).slice().sort((a, b) => {
+        if (a.id === '__local__') return -1;
+        if (b.id === '__local__') return 1;
+        return 0;
+    });
+    sorted.forEach((src, i) => {
+        // 本地源之后、远程源之前插入分割线
+        if (i === 1) {
+            const hr = document.createElement('div');
+            hr.className = 'popup-divider';
+            popup.appendChild(hr);
+        }
         const div = document.createElement('div');
         div.className = 'popup-item' + (src.id === activeSourceId ? ' active' : '');
         const dot = document.createElement('span');
