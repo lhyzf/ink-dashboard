@@ -89,6 +89,14 @@ let gpuModel = '--';
 let selectedIface = null;
 let ifaceList = [];
 let activeSourceId = '__local__';
+let lastDataTime = Date.now(); // 上次收到数据的时间戳
+
+function dotColor(ts) {
+    // ts: 毫秒时间戳，返回颜色
+    const age = (Date.now() - ts) / 1000;
+    if (age <= 5) return '#4caf50';   // 绿色：5s内有数据
+    return '#ff9800';                 // 橙色：超过5s无数据
+}
 
 // === DOM 缓存 ===
 const $ = id => document.getElementById(id);
@@ -170,7 +178,11 @@ function renderSourcePopup(list) {
     (list || []).forEach(src => {
         const div = document.createElement('div');
         div.className = 'popup-item' + (src.id === activeSourceId ? ' active' : '');
-        div.textContent = src.name;
+        const dot = document.createElement('span');
+        dot.className = 'item-dot';
+        dot.style.background = src.last_seen ? dotColor(src.last_seen * 1000) : '#ccc';
+        div.appendChild(dot);
+        div.appendChild(document.createTextNode(src.name));
         div.addEventListener('click', async (e) => {
             e.stopPropagation();
             popup.classList.remove('open');
@@ -183,7 +195,8 @@ function renderSourcePopup(list) {
 async function switchSource(id, name) {
     activeSourceId = id;
     dom.sourceName.textContent = name;
-    dom.sourceDot.className = 'dot' + (id === '__local__' ? '' : ' remote');
+    lastDataTime = Date.now();
+    dom.sourceDot.style.background = dotColor(lastDataTime);
 
     // 清空图表历史
     cpuHistory.length = 0;
@@ -213,6 +226,9 @@ document.addEventListener('click', () => {
 
 // === 更新 UI ===
 function updateUI(info) {
+    lastDataTime = Date.now();
+    dom.sourceDot.style.background = dotColor(lastDataTime);
+
     if (info.cpu_usage?.length) {
         const avg = info.cpu_usage.reduce((a, b) => a + b) / info.cpu_usage.length;
         cpuHistory.push(avg);
@@ -253,6 +269,11 @@ function updateUI(info) {
     }
     updateNetDisplay();
 }
+
+// === 定期更新活跃源指示灯颜色 ===
+setInterval(() => {
+    dom.sourceDot.style.background = dotColor(lastDataTime);
+}, 1000);
 
 // === 启动 ===
 (async () => {

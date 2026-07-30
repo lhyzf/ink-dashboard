@@ -35,9 +35,9 @@
             justify-content: center;
             padding-left: 60px;
         }
-        .time { font-size: 96px; font-weight: 700; letter-spacing: 6px; line-height: 1; }
-        .date { font-size: 30px; color: #333; margin-top: 14px; }
-        .weekday { font-size: 22px; color: #666; margin-top: 6px; }
+        .time { font-size: 128px; font-weight: 700; letter-spacing: 8px; line-height: 1; }
+        .date { font-size: 42px; color: #333; margin-top: 18px; }
+        .weekday { font-size: 30px; color: #666; margin-top: 8px; }
         
         .mem-disk-box {
             left: 860px; top: 30px;
@@ -59,8 +59,8 @@
             border-radius: 50%;
             background: #4caf50;
             margin-right: 6px;
+            transition: background 0.3s;
         }
-        .mem-disk-box .source-row .dot.remote { background: #ff9800; }
         .mem-disk-box .source-row .selector { margin-top: 0; }
         .mem-disk-box .half {
             flex: 1;
@@ -157,6 +157,19 @@
         .popup-item:hover { background: #f5f5f5; }
         .popup-item.active { background: #eee; font-weight: 600; }
         .popup-item.add-source { color: #0066cc; border-top: 1px solid #eee; }
+        .popup-down {
+            bottom: auto;
+            top: 100%;
+            margin-bottom: 0;
+            margin-top: 4px;
+        }
+        .popup-item .item-dot {
+            display: inline-block;
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
     </style>
 </head>
 <body>
@@ -172,7 +185,7 @@
                 <span class="dot" id="source-dot"></span>
                 <div class="selector" id="source-selector">
                     <span id="source-name">本地</span>
-                    <div class="popup" id="source-popup"></div>
+                    <div class="popup popup-down" id="source-popup"></div>
                 </div>
             </div>
             <div class="half">

@@ -66,8 +66,8 @@ fn spawn_local_collector(app: AppHandle, state: Arc<AppState>) {
                 info: info.clone(),
                 last_seen: now_secs(),
             });
-            // 每轮清理超过 10 秒未更新的远程源
-            cleanup_stale_sources(&mut sources, 10);
+            // 每轮清理超过 60 秒未更新的远程源
+            cleanup_stale_sources(&mut sources, 60);
         }
         let active = state.active_source.lock().unwrap().clone();
         if active == "__local__" {
@@ -123,7 +123,7 @@ fn spawn_http_receiver(app: AppHandle, state: Arc<AppState>, port: u16) {
         } else if url == "/api/sources" {
             let sources = state.remote_sources.lock().unwrap();
             let list: Vec<serde_json::Value> = sources.values().map(|s| {
-                serde_json::json!({"id": s.id, "name": s.name})
+                serde_json::json!({"id": s.id, "name": s.name, "last_seen": s.last_seen})
             }).collect();
             let body = serde_json::to_string(&list).unwrap_or_default();
             let response = tiny_http::Response::from_string(body)
@@ -148,7 +148,7 @@ fn spawn_http_receiver(app: AppHandle, state: Arc<AppState>, port: u16) {
 fn get_sources(state: tauri::State<Arc<AppState>>) -> Vec<serde_json::Value> {
     let sources = state.remote_sources.lock().unwrap();
     sources.values().map(|s| {
-        serde_json::json!({"id": s.id, "name": s.name})
+        serde_json::json!({"id": s.id, "name": s.name, "last_seen": s.last_seen})
     }).collect()
 }
 
