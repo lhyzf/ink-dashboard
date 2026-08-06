@@ -358,9 +358,10 @@ html, body {
     outline: none;
     cursor: pointer;
 }
-.schedule-item input[type="number"] {
-    width: 42px;
-    text-align: center;
+.schedule-item input[type="time"] {
+    width: 72px;
+    padding: 2px 4px;
+    font-family: inherit;
 }
 
 .schedule-actions {
