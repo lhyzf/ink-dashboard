@@ -485,19 +485,30 @@ function getScreenForCurrentTime() {
 let scheduleCheckTimer = null;
 
 function startScheduleChecker() {
-    if (scheduleCheckTimer) clearInterval(scheduleCheckTimer);
+    if (scheduleCheckTimer) {
+        clearTimeout(scheduleCheckTimer);
+        clearInterval(scheduleCheckTimer);
+        scheduleCheckTimer = null;
+    }
     if (!settings.scheduleEnabled || settings.schedule.length === 0) return;
 
-    // 每 30 秒检查一次
-    scheduleCheckTimer = setInterval(() => {
-        const targetScreenId = getScreenForCurrentTime();
-        const targetIdx = SCREENS.findIndex(s => s.id === targetScreenId);
-        if (targetIdx >= 0 && targetIdx !== currentScreenIndex && !isTransitioning) {
-            switchScreen(targetIdx);
-        }
-    }, 30000);
+    // 精确对齐到下一个分钟边界
+    const now = new Date();
+    const msUntilNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
 
-    // 立即检查一次
+    scheduleCheckTimer = setTimeout(() => {
+        // 到达分钟边界，立即检查并切换
+        checkAndSwitchBySchedule();
+
+        // 之后每60秒检查一次（精确对齐分钟）
+        scheduleCheckTimer = setInterval(checkAndSwitchBySchedule, 60000);
+    }, msUntilNextMinute);
+
+    // 启动时也立即检查一次
+    checkAndSwitchBySchedule();
+}
+
+function checkAndSwitchBySchedule() {
     const targetScreenId = getScreenForCurrentTime();
     const targetIdx = SCREENS.findIndex(s => s.id === targetScreenId);
     if (targetIdx >= 0 && targetIdx !== currentScreenIndex && !isTransitioning) {
