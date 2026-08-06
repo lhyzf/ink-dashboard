@@ -3,234 +3,116 @@
 <head>
     <meta charset="UTF-8">
     <title>Ink Dashboard</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body { 
-            width: 100vw; height: 100vh; 
-            overflow: hidden; 
-            background: #fff;
-            font-family: "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, 
-                         "PingFang SC", "Microsoft YaHei", sans-serif;
-        }
-        
-        #canvas {
-            position: fixed;
-            left: 50%; top: 50%;
-            width: 1280px; height: 720px;
-            background: #fff;
-            transform-origin: center center;
-        }
-        
-        .panel {
-            position: absolute;
-            border: 1px solid #e0e0e0;
-            border-radius: 10px;
-        }
-        
-        .time-box {
-            left: 30px; top: 30px;
-            width: 805px; height: 330px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding-left: 60px;
-        }
-        .time { font-size: 128px; font-weight: 700; letter-spacing: 8px; line-height: 1; }
-        .date { font-size: 42px; color: #333; margin-top: 18px; }
-        .weekday { font-size: 30px; color: #666; margin-top: 8px; }
-        
-        .mem-disk-box {
-            left: 860px; top: 30px;
-            width: 390px; height: 330px;
-            padding: 16px 18px;
-            display: flex;
-            flex-direction: column;
-        }
-        .mem-disk-box .source-row {
-            display: flex;
-            align-items: center;
-            padding-bottom: 10px;
-            border-bottom: 1px solid #e0e0e0;
-            margin-bottom: 10px;
-        }
-        .mem-disk-box .source-row .dot {
-            display: inline-block;
-            width: 6px; height: 6px;
-            border-radius: 50%;
-            background: #4caf50;
-            margin-right: 6px;
-            transition: background 0.3s;
-        }
-        .mem-disk-box .source-row .selector { margin-top: 0; }
-        .mem-disk-box .half {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-        .mem-disk-box .divider { height: 1px; background: #e0e0e0; }
-        
-        .cpu-box {
-            left: 30px; top: 380px;
-            width: 390px; height: 310px;
-            padding: 16px 18px;
-            overflow: hidden;
-        }
-        .gpu-box {
-            left: 445px; top: 380px;
-            width: 390px; height: 310px;
-            padding: 16px 18px;
-            overflow: hidden;
-        }
-        .net-box {
-            left: 860px; top: 380px;
-            width: 390px; height: 310px;
-            padding: 16px 18px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-        
-        .box-title {
-            font-size: 12px; font-weight: 700;
-            letter-spacing: 2px; color: #888; margin-bottom: 6px;
-        }
-        .box-value { font-size: 24px; font-weight: 600; line-height: 1.2; }
-        .box-info { font-size: 11px; color: #999; margin-top: 4px; }
-        
-        .chart-canvas { display: block; width: 354px; height: 180px; margin-top: 8px; }
-        
-        .bar-track {
-            width: 100%; height: 10px;
-            background: #eee; border-radius: 5px; margin: 6px 0;
-        }
-        .bar-fill {
-            height: 100%; background: #333; border-radius: 5px;
-            width: 0%; transition: width 0.5s;
-        }
-        
-        .net-speed { font-size: 40px; font-weight: 700; line-height: 1.4; }
-        .net-speed .label {
-            font-size: 14px; font-weight: 600;
-            color: #888; margin-right: 8px;
-        }
-        .net-speed .up { color: #222; }
-        .net-speed .down { color: #555; }
-        
-        /* 选择器通用样式 */
-        .selector {
-            position: relative;
-            display: inline-block;
-            cursor: pointer;
-            font-size: 12px;
-            color: #666;
-            margin-top: 12px;
-            padding: 4px 8px;
-            border-radius: 4px;
-            background: transparent;
-            transition: background 0.2s;
-        }
-        .selector:hover { background: #f0f0f0; }
-        .selector::after { content: ' ▾'; font-size: 10px; }
-        
-        .popup {
-            display: none;
-            position: absolute;
-            bottom: 100%;
-            left: 0;
-            margin-bottom: 4px;
-            background: #fff;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-            z-index: 100;
-            min-width: 200px;
-            max-height: 240px;
-            overflow-y: auto;
-        }
-        .popup.open { display: block; }
-        .popup-item {
-            padding: 8px 12px;
-            font-size: 12px; color: #333;
-            cursor: pointer; white-space: nowrap;
-        }
-        .popup-item:hover { background: #f5f5f5; }
-        .popup-item.active { background: #eee; font-weight: 600; }
-        .popup-item.add-source { color: #0066cc; border-top: 1px solid #eee; }
-        .popup-divider {
-            height: 1px;
-            background: #e0e0e0;
-            margin: 4px 0;
-        }
-        .popup-down {
-            bottom: auto;
-            top: 100%;
-            margin-bottom: 0;
-            margin-top: 4px;
-        }
-        .popup-item .item-dot {
-            display: inline-block;
-            width: 6px; height: 6px;
-            border-radius: 50%;
-            margin-right: 6px;
-            vertical-align: middle;
-        }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div id="canvas">
-        <div class="panel time-box">
-            <div class="time" id="time">00:00:00</div>
-            <div class="date" id="date">2025-01-01</div>
-            <div class="weekday" id="weekday">星期三</div>
-        </div>
-        
-        <div class="panel mem-disk-box">
-            <div class="source-row">
-                <span class="dot" id="source-dot"></span>
-                <div class="selector" id="source-selector">
-                    <span id="source-name">本地</span>
-                    <div class="popup popup-down" id="source-popup"></div>
+        <!-- 屏幕容器 -->
+        <div id="screens">
+            <!-- 屏幕1：系统仪表盘（现有） -->
+            <div class="screen active" id="screen-dashboard">
+                <div class="panel time-box">
+                    <div class="time" id="time">00:00:00</div>
+                    <div class="date" id="date">2025-01-01</div>
+                    <div class="weekday" id="weekday">星期三</div>
+                </div>
+                
+                <div class="panel mem-disk-box">
+                    <div class="source-row">
+                        <span class="dot" id="source-dot"></span>
+                        <div class="selector" id="source-selector">
+                            <span id="source-name">本地</span>
+                            <div class="popup popup-down" id="source-popup"></div>
+                        </div>
+                    </div>
+                    <div class="half">
+                        <div class="box-title">MEMORY</div>
+                        <div class="box-value" id="mem-v">-- / -- GB</div>
+                        <div class="bar-track"><div class="bar-fill" id="mem-b"></div></div>
+                        <div class="box-info" id="mem-i">--</div>
+                    </div>
+                    <div class="divider"></div>
+                    <div class="half">
+                        <div class="box-title">DISK</div>
+                        <div class="box-value" id="disk-v">-- / -- GB</div>
+                        <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
+                        <div class="box-info" id="disk-n">--</div>
+                    </div>
+                </div>
+                
+                <div class="panel cpu-box">
+                    <div class="box-title">CPU</div>
+                    <div class="box-value" id="cpu-v">0%</div>
+                    <canvas class="chart-canvas" id="cpu-c"></canvas>
+                    <div class="box-info" id="cpu-i">--</div>
+                </div>
+                
+                <div class="panel gpu-box">
+                    <div class="box-title">GPU</div>
+                    <div class="box-value" id="gpu-v">--</div>
+                    <canvas class="chart-canvas" id="gpu-c"></canvas>
+                    <div class="box-info" id="gpu-i">--</div>
+                </div>
+                
+                <div class="panel net-box">
+                    <div class="box-title">NETWORK</div>
+                    <div class="net-speed">
+                        <div class="up"><span class="label">↑ UP</span><span id="net-up">0 KB/s</span></div>
+                        <div class="down"><span class="label">↓ DN</span><span id="net-dn">0 KB/s</span></div>
+                    </div>
+                    <div class="selector" id="net-iface">
+                        <span id="net-iface-name">--</span>
+                        <div class="popup" id="net-popup"></div>
+                    </div>
                 </div>
             </div>
-            <div class="half">
-                <div class="box-title">MEMORY</div>
-                <div class="box-value" id="mem-v">-- / -- GB</div>
-                <div class="bar-track"><div class="bar-fill" id="mem-b"></div></div>
-                <div class="box-info" id="mem-i">--</div>
-            </div>
-            <div class="divider"></div>
-            <div class="half">
-                <div class="box-title">DISK</div>
-                <div class="box-value" id="disk-v">-- / -- GB</div>
-                <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
-                <div class="box-info" id="disk-n">--</div>
+
+            <!-- 屏幕2：纯时钟 -->
+            <div class="screen" id="screen-clock">
+                <div class="clock-center">
+                    <div class="clock-time" id="clock-time">00:00:00</div>
+                    <div class="clock-date" id="clock-date">2025-01-01</div>
+                    <div class="clock-weekday" id="clock-weekday">星期三</div>
+                </div>
             </div>
         </div>
-        
-        <div class="panel cpu-box">
-            <div class="box-title">CPU</div>
-            <div class="box-value" id="cpu-v">0%</div>
-            <canvas class="chart-canvas" id="cpu-c"></canvas>
-            <div class="box-info" id="cpu-i">--</div>
-        </div>
-        
-        <div class="panel gpu-box">
-            <div class="box-title">GPU</div>
-            <div class="box-value" id="gpu-v">--</div>
-            <canvas class="chart-canvas" id="gpu-c"></canvas>
-            <div class="box-info" id="gpu-i">--</div>
-        </div>
-        
-        <div class="panel net-box">
-            <div class="box-title">NETWORK</div>
-            <div class="net-speed">
-                <div class="up"><span class="label">↑ UP</span><span id="net-up">0 KB/s</span></div>
-                <div class="down"><span class="label">↓ DN</span><span id="net-dn">0 KB/s</span></div>
-            </div>
-            <div class="selector" id="net-iface">
-                <span id="net-iface-name">--</span>
-                <div class="popup" id="net-popup"></div>
+
+        <!-- 切换动画层 -->
+        <div id="transition-bar"></div>
+
+        <!-- 控制层（鼠标悬浮时显示） -->
+        <div id="control-overlay">
+            <div class="control-panel">
+                <div class="control-section">
+                    <div class="control-label">界面</div>
+                    <div class="screen-btns" id="screen-btns"></div>
+                </div>
+                <div class="control-divider"></div>
+                <div class="control-section">
+                    <div class="control-label">默认</div>
+                    <select id="default-screen-select" class="control-select"></select>
+                </div>
+                <div class="control-divider"></div>
+                <div class="control-section">
+                    <div class="control-label">定时切换</div>
+                    <div class="schedule-controls">
+                        <div class="schedule-list" id="schedule-list"></div>
+                        <div class="schedule-actions">
+                            <button class="ctrl-btn" id="add-schedule-btn">+ 添加</button>
+                            <label class="schedule-toggle">
+                                <input type="checkbox" id="schedule-enabled"> 启用
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="control-divider"></div>
+                <div class="control-section">
+                    <div class="control-label">动画</div>
+                    <div class="anim-setting">
+                        <input type="number" id="anim-duration" class="control-input" min="100" max="5000" step="100" value="800">
+                        <span class="input-unit">ms</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
