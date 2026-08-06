@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Deserialize)]
 struct PushPayload {
@@ -144,6 +144,27 @@ fn spawn_http_receiver(app: AppHandle, state: Arc<AppState>, port: u16) {
     }
 }
 
+fn get_settings_path(_app: &AppHandle) -> std::path::PathBuf {
+    // 优先使用可执行文件所在目录
+    let dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    dir.join("ink-dashboard-settings.json")
+}
+
+#[tauri::command]
+fn load_settings(app: AppHandle) -> Option<String> {
+    let path = get_settings_path(&app);
+    std::fs::read_to_string(path).ok()
+}
+
+#[tauri::command]
+fn save_settings(app: AppHandle, settings: String) -> Result<(), String> {
+    let path = get_settings_path(&app);
+    std::fs::write(&path, &settings).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn get_sources(state: tauri::State<Arc<AppState>>) -> Vec<serde_json::Value> {
     let sources = state.remote_sources.lock().unwrap();
@@ -190,7 +211,7 @@ pub fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            get_sources, set_active_source, get_source_info
+            get_sources, set_active_source, get_source_info, load_settings, save_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
