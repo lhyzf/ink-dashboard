@@ -9,18 +9,128 @@ function applyScale() {
 applyScale();
 window.addEventListener('resize', applyScale);
 
-// === 时间 ===
+// === 时间（两个屏幕共享） ===
 const WEEKDAYS = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const pad2 = n => String(n).padStart(2, '0');
 
 function updateTime() {
     const d = new Date();
-    document.getElementById('time').textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-    document.getElementById('date').textContent = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
-    document.getElementById('weekday').textContent = WEEKDAYS[d.getDay()];
+    const timeStr = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    const dateStr = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+    const weekStr = WEEKDAYS[d.getDay()];
+
+    // 屏幕1：仪表盘
+    document.getElementById('time').textContent = timeStr;
+    document.getElementById('date').textContent = dateStr;
+    document.getElementById('weekday').textContent = weekStr;
+
+    // 屏幕2：纯时钟
+    document.getElementById('clock-time').textContent = timeStr;
+    document.getElementById('clock-date').textContent = dateStr;
+    document.getElementById('clock-weekday').textContent = weekStr;
 }
 setInterval(updateTime, 1000);
 updateTime();
+
+// === 屏幕管理 ===
+const SCREENS = [
+    { id: 'screen-dashboard', name: '仪表盘' },
+    { id: 'screen-clock', name: '时钟' },
+];
+
+let currentScreenIndex = 0;
+let isTransitioning = false;
+
+function getScreenEl(id) {
+    return document.getElementById(id);
+}
+
+function getCurrentScreenId() {
+    return SCREENS[currentScreenIndex].id;
+}
+
+// === 屏幕切换动画 ===
+let animDuration = 800;
+
+function switchScreen(targetIndex, direction) {
+    if (targetIndex === currentScreenIndex || isTransitioning) return;
+    isTransitioning = true;
+
+    const bar = document.getElementById('transition-bar');
+    const fromScreen = getScreenEl(SCREENS[currentScreenIndex].id);
+    const toScreen = getScreenEl(SCREENS[targetIndex].id);
+
+    // 确定方向：默认从左往右，direction 可覆盖
+    const dir = direction ?? 'forward';
+
+    // 预备：新屏幕就位（不可见）
+    toScreen.classList.add('active');
+
+    const halfDuration = animDuration / 2;
+    bar.style.display = 'block';
+    bar.style.transition = 'none';
+
+    if (dir === 'forward') {
+        // 第一阶段：黑条从左扫到右
+        bar.style.left = '0';
+        bar.style.width = '0';
+        requestAnimationFrame(() => {
+            bar.style.transition = `width ${halfDuration}ms linear`;
+            bar.style.width = '100%';
+        });
+
+        setTimeout(() => {
+            // 黑条覆盖全屏，切换内容
+            fromScreen.classList.remove('active');
+
+            // 第二阶段：黑条从左缩回（露出新屏幕）
+            bar.style.transition = 'none';
+            bar.style.left = '0';
+            bar.style.width = '100%';
+            requestAnimationFrame(() => {
+                bar.style.transition = `width ${halfDuration}ms linear`;
+                bar.style.width = '0';
+            });
+
+            setTimeout(() => {
+                bar.style.display = 'none';
+                bar.style.width = '0';
+                currentScreenIndex = targetIndex;
+                isTransitioning = false;
+                updateControlUI();
+            }, halfDuration);
+        }, halfDuration);
+    } else {
+        // 反向：黑条从右扫到左
+        bar.style.right = '0';
+        bar.style.left = 'auto';
+        bar.style.width = '0';
+        requestAnimationFrame(() => {
+            bar.style.transition = `width ${halfDuration}ms linear`;
+            bar.style.width = '100%';
+        });
+
+        setTimeout(() => {
+            fromScreen.classList.remove('active');
+            bar.style.transition = 'none';
+            bar.style.width = '100%';
+            requestAnimationFrame(() => {
+                bar.style.transition = `width ${halfDuration}ms linear`;
+                bar.style.width = '0';
+            });
+
+            setTimeout(() => {
+                bar.style.display = 'none';
+                bar.style.width = '0';
+                bar.style.left = '0';
+                bar.style.right = 'auto';
+                currentScreenIndex = targetIndex;
+                isTransitioning = false;
+                updateControlUI();
+            }, halfDuration);
+        }, halfDuration);
+    }
+}
 
 // === 折线图 ===
 const CHART_W = 354, CHART_H = 190, DPR = 2;
@@ -89,13 +199,12 @@ let gpuModel = '--';
 let selectedIface = null;
 let ifaceList = [];
 let activeSourceId = '__local__';
-let lastDataTime = Date.now(); // 上次收到数据的时间戳
+let lastDataTime = Date.now();
 
 function dotColor(ts) {
-    // ts: 毫秒时间戳，返回颜色
     const age = (Date.now() - ts) / 1000;
-    if (age <= 5) return '#4caf50';   // 绿色：5s内有数据
-    return '#ff9800';                 // 橙色：超过5s无数据
+    if (age <= 5) return '#4caf50';
+    return '#ff9800';
 }
 
 // === DOM 缓存 ===
@@ -181,7 +290,6 @@ function renderSourcePopup(list) {
         return 0;
     });
     sorted.forEach((src, i) => {
-        // 本地源之后、远程源之前插入分割线
         if (i === 1) {
             const hr = document.createElement('div');
             hr.className = 'popup-divider';
@@ -209,7 +317,6 @@ async function switchSource(id, name) {
     lastDataTime = Date.now();
     dom.sourceDot.style.background = dotColor(lastDataTime);
 
-    // 清空图表历史
     cpuHistory.length = 0;
     gpuHistory.length = 0;
     gpuModel = '--';
@@ -218,7 +325,6 @@ async function switchSource(id, name) {
 
     if (window.__TAURI__?.core) {
         await window.__TAURI__.core.invoke('set_active_source', { sourceId: id });
-        // 立即获取该源的最新数据
         const info = await window.__TAURI__.core.invoke('get_source_info', { sourceId: id });
         if (info) updateUI(info);
     }
@@ -273,7 +379,6 @@ function updateUI(info) {
 
     if (info.network_list?.length) {
         ifaceList = info.network_list;
-        // 验证当前选中接口是否在新列表中，不在则重置
         if (selectedIface && !ifaceList.find(i => i.name === selectedIface)) {
             selectedIface = null;
         }
@@ -286,6 +391,234 @@ setInterval(() => {
     dom.sourceDot.style.background = dotColor(lastDataTime);
 }, 1000);
 
+// === 控制层 ===
+const controlOverlay = document.getElementById('control-overlay');
+
+// 鼠标靠近底部 80px 时显示控制层
+canvasEl.addEventListener('mousemove', (e) => {
+    const rect = canvasEl.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const canvasH = rect.height;
+    if (y > canvasH - 80) {
+        canvasEl.classList.add('control-peek');
+    } else {
+        canvasEl.classList.remove('control-peek');
+    }
+});
+
+canvasEl.addEventListener('mouseleave', () => {
+    canvasEl.classList.remove('control-peek');
+});
+
+// 阻止控制层内的点击冒泡到 document（避免关 popup）
+controlOverlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+});
+
+// 渲染屏幕切换按钮
+function renderScreenBtns() {
+    const container = document.getElementById('screen-btns');
+    container.innerHTML = '';
+    SCREENS.forEach((scr, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'screen-btn' + (i === currentScreenIndex ? ' active' : '');
+        btn.textContent = scr.name;
+        btn.addEventListener('click', () => {
+            const direction = i > currentScreenIndex ? 'forward' : 'backward';
+            switchScreen(i, direction);
+        });
+        container.appendChild(btn);
+    });
+}
+
+// 渲染默认屏幕下拉
+function renderDefaultScreenSelect() {
+    const sel = document.getElementById('default-screen-select');
+    sel.innerHTML = '';
+    SCREENS.forEach((scr, i) => {
+        const opt = document.createElement('option');
+        opt.value = scr.id;
+        opt.textContent = scr.name;
+        if (scr.id === settings.defaultScreen) opt.selected = true;
+        sel.appendChild(opt);
+    });
+    sel.onchange = () => {
+        settings.defaultScreen = sel.value;
+        saveSettings();
+    };
+}
+
+// 渲染动画时长
+function renderAnimDuration() {
+    const input = document.getElementById('anim-duration');
+    input.value = settings.animDuration;
+    input.onchange = () => {
+        const v = parseInt(input.value, 10);
+        if (v >= 100 && v <= 5000) {
+            settings.animDuration = v;
+            animDuration = v;
+            saveSettings();
+        }
+    };
+}
+
+// 更新控制层 UI
+function updateControlUI() {
+    renderScreenBtns();
+    renderDefaultScreenSelect();
+    renderAnimDuration();
+    renderScheduleList();
+}
+
+// === 定时切换 ===
+function renderScheduleList() {
+    const container = document.getElementById('schedule-list');
+    container.innerHTML = '';
+    settings.schedule.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'schedule-item';
+
+        // 屏幕选择
+        const sel = document.createElement('select');
+        SCREENS.forEach(scr => {
+            const opt = document.createElement('option');
+            opt.value = scr.id;
+            opt.textContent = scr.name;
+            if (scr.id === item.screen) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        sel.onchange = () => {
+            settings.schedule[idx].screen = sel.value;
+            saveSettings();
+            restartScheduleTimer();
+        };
+
+        // 间隔输入
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '1';
+        input.value = item.interval;
+        input.title = '切换间隔（秒）';
+        input.onchange = () => {
+            const v = parseInt(input.value, 10);
+            if (v >= 1) {
+                settings.schedule[idx].interval = v;
+                saveSettings();
+                restartScheduleTimer();
+            }
+        };
+
+        const unitSpan = document.createElement('span');
+        unitSpan.textContent = 's';
+        unitSpan.style.color = '#888';
+        unitSpan.style.fontSize = '11px';
+
+        const removeBtn = document.createElement('span');
+        removeBtn.className = 'remove-btn';
+        removeBtn.textContent = '×';
+        removeBtn.addEventListener('click', () => {
+            settings.schedule.splice(idx, 1);
+            saveSettings();
+            renderScheduleList();
+            restartScheduleTimer();
+        });
+
+        div.appendChild(sel);
+        div.appendChild(input);
+        div.appendChild(unitSpan);
+        div.appendChild(removeBtn);
+        container.appendChild(div);
+    });
+
+    // 启用复选框
+    const checkbox = document.getElementById('schedule-enabled');
+    checkbox.checked = settings.scheduleEnabled;
+    checkbox.onchange = () => {
+        settings.scheduleEnabled = checkbox.checked;
+        saveSettings();
+        restartScheduleTimer();
+    };
+}
+
+// 添加定时项
+document.getElementById('add-schedule-btn').addEventListener('click', () => {
+    settings.schedule.push({
+        screen: SCREENS[0].id,
+        interval: 30
+    });
+    saveSettings();
+    renderScheduleList();
+    restartScheduleTimer();
+});
+
+// === 定时切换执行 ===
+let scheduleTimerId = null;
+let scheduleIndex = 0;
+
+function restartScheduleTimer() {
+    if (scheduleTimerId) {
+        clearInterval(scheduleTimerId);
+        scheduleTimerId = null;
+    }
+    if (!settings.scheduleEnabled || settings.schedule.length === 0) return;
+
+    scheduleIndex = 0;
+    runNextSchedule();
+}
+
+function runNextSchedule() {
+    if (scheduleTimerId) clearTimeout(scheduleTimerId);
+    if (!settings.scheduleEnabled || settings.schedule.length === 0) return;
+
+    const item = settings.schedule[scheduleIndex % settings.schedule.length];
+    const intervalMs = item.interval * 1000;
+
+    scheduleTimerId = setTimeout(() => {
+        const targetIdx = SCREENS.findIndex(s => s.id === item.screen);
+        if (targetIdx >= 0 && targetIdx !== currentScreenIndex) {
+            const direction = targetIdx > currentScreenIndex ? 'forward' : 'backward';
+            switchScreen(targetIdx, direction);
+        }
+        scheduleIndex++;
+        runNextSchedule();
+    }, intervalMs);
+}
+
+// === 设置持久化 ===
+let settings = {
+    defaultScreen: 'screen-dashboard',
+    animDuration: 800,
+    schedule: [],
+    scheduleEnabled: false,
+};
+
+function getSettingsPath() {
+    // 通过 Tauri 命令获取可执行文件目录
+    return 'ink-dashboard-settings.json';
+}
+
+async function loadSettings() {
+    if (!window.__TAURI__?.core) return;
+    try {
+        const data = await window.__TAURI__.core.invoke('load_settings');
+        if (data) {
+            settings = { ...settings, ...data };
+            animDuration = settings.animDuration || 800;
+        }
+    } catch (e) {
+        console.warn('加载设置失败:', e);
+    }
+}
+
+async function saveSettings() {
+    if (!window.__TAURI__?.core) return;
+    try {
+        await window.__TAURI__.core.invoke('save_settings', { settings: JSON.stringify(settings) });
+    } catch (e) {
+        console.warn('保存设置失败:', e);
+    }
+}
+
 // === 启动 ===
 (async () => {
     try {
@@ -296,4 +629,20 @@ setInterval(() => {
     } catch (e) {
         dom.cpuI.textContent = '事件监听失败: ' + (e.message || e);
     }
+
+    // 加载设置
+    await loadSettings();
+
+    // 切换到默认屏幕
+    const defaultIdx = SCREENS.findIndex(s => s.id === settings.defaultScreen);
+    if (defaultIdx > 0) {
+        const screen = getScreenEl(SCREENS[defaultIdx].id);
+        getScreenEl(SCREENS[0].id).classList.remove('active');
+        screen.classList.add('active');
+        currentScreenIndex = defaultIdx;
+    }
+
+    animDuration = settings.animDuration || 800;
+    updateControlUI();
+    restartScheduleTimer();
 })();
