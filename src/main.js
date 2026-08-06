@@ -49,10 +49,11 @@ function getCurrentScreenId() {
     return SCREENS[currentScreenIndex].id;
 }
 
-// === 屏幕切换动画 ===
+// === 屏幕切换动画（20px黑条从左往右划过） ===
 let animDuration = 800;
+const BAR_WIDTH = 20;
 
-function switchScreen(targetIndex, direction) {
+function switchScreen(targetIndex) {
     if (targetIndex === currentScreenIndex || isTransitioning) return;
     isTransitioning = true;
 
@@ -60,76 +61,41 @@ function switchScreen(targetIndex, direction) {
     const fromScreen = getScreenEl(SCREENS[currentScreenIndex].id);
     const toScreen = getScreenEl(SCREENS[targetIndex].id);
 
-    // 确定方向：默认从左往右，direction 可覆盖
-    const dir = direction ?? 'forward';
-
-    // 预备：新屏幕就位（不可见）
+    // 预备：新屏幕就位，裁剪为0（不可见）
     toScreen.classList.add('active');
+    toScreen.style.clip = `inset(0 ${DW}px 0 0)`;
 
-    const halfDuration = animDuration / 2;
     bar.style.display = 'block';
-    bar.style.transition = 'none';
+    bar.style.left = '0px';
+    bar.style.width = BAR_WIDTH + 'px';
 
-    if (dir === 'forward') {
-        // 第一阶段：黑条从左扫到右
-        bar.style.left = '0';
-        bar.style.width = '0';
-        requestAnimationFrame(() => {
-            bar.style.transition = `width ${halfDuration}ms linear`;
-            bar.style.width = '100%';
-        });
+    const startTime = performance.now();
 
-        setTimeout(() => {
-            // 黑条覆盖全屏，切换内容
+    function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / animDuration, 1);
+        const barX = progress * DW;
+
+        // 黑条位置
+        bar.style.left = barX + 'px';
+
+        // 新屏幕：裁掉右边（barX左边露出新界面）
+        toScreen.style.clip = `inset(0 ${DW - barX}px 0 0)`;
+
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        } else {
+            // 动画结束
+            bar.style.display = 'none';
+            toScreen.style.clip = '';
             fromScreen.classList.remove('active');
-
-            // 第二阶段：黑条从左缩回（露出新屏幕）
-            bar.style.transition = 'none';
-            bar.style.left = '0';
-            bar.style.width = '100%';
-            requestAnimationFrame(() => {
-                bar.style.transition = `width ${halfDuration}ms linear`;
-                bar.style.width = '0';
-            });
-
-            setTimeout(() => {
-                bar.style.display = 'none';
-                bar.style.width = '0';
-                currentScreenIndex = targetIndex;
-                isTransitioning = false;
-                updateControlUI();
-            }, halfDuration);
-        }, halfDuration);
-    } else {
-        // 反向：黑条从右扫到左
-        bar.style.right = '0';
-        bar.style.left = 'auto';
-        bar.style.width = '0';
-        requestAnimationFrame(() => {
-            bar.style.transition = `width ${halfDuration}ms linear`;
-            bar.style.width = '100%';
-        });
-
-        setTimeout(() => {
-            fromScreen.classList.remove('active');
-            bar.style.transition = 'none';
-            bar.style.width = '100%';
-            requestAnimationFrame(() => {
-                bar.style.transition = `width ${halfDuration}ms linear`;
-                bar.style.width = '0';
-            });
-
-            setTimeout(() => {
-                bar.style.display = 'none';
-                bar.style.width = '0';
-                bar.style.left = '0';
-                bar.style.right = 'auto';
-                currentScreenIndex = targetIndex;
-                isTransitioning = false;
-                updateControlUI();
-            }, halfDuration);
-        }, halfDuration);
+            currentScreenIndex = targetIndex;
+            isTransitioning = false;
+            updateControlUI();
+        }
     }
+
+    requestAnimationFrame(animate);
 }
 
 // === 折线图 ===
@@ -424,8 +390,7 @@ function renderScreenBtns() {
         btn.className = 'screen-btn' + (i === currentScreenIndex ? ' active' : '');
         btn.textContent = scr.name;
         btn.addEventListener('click', () => {
-            const direction = i > currentScreenIndex ? 'forward' : 'backward';
-            switchScreen(i, direction);
+            switchScreen(i);
         });
         container.appendChild(btn);
     });
@@ -454,7 +419,7 @@ function renderAnimDuration() {
     input.value = settings.animDuration;
     input.onchange = () => {
         const v = parseInt(input.value, 10);
-        if (v >= 100 && v <= 5000) {
+        if (v >= 100) {
             settings.animDuration = v;
             animDuration = v;
             saveSettings();
@@ -470,7 +435,72 @@ function updateControlUI() {
     renderScheduleList();
 }
 
-// === 定时切换 ===
+// === 定时切换（时间段制） ===
+// schedule 格式: [{ screen: 'screen-clock', start: '22:00', end: '08:00' }, ...]
+// 未匹配的时间段显示默认屏幕
+
+function parseTime(str) {
+    // "HH:MM" -> { h, m }
+    const [h, m] = str.split(':').map(Number);
+    return { h: h || 0, m: m || 0 };
+}
+
+function timeToMinutes(t) {
+    return t.h * 60 + t.m;
+}
+
+function isTimeInRange(now, start, end) {
+    const nowMin = now.h * 60 + now.m;
+    const startMin = timeToMinutes(start);
+    const endMin = timeToMinutes(end);
+
+    if (startMin <= endMin) {
+        // 同日范围：09:00-17:00
+        return nowMin >= startMin && nowMin < endMin;
+    } else {
+        // 跨午夜：22:00-08:00
+        return nowMin >= startMin || nowMin < endMin;
+    }
+}
+
+function getScreenForCurrentTime() {
+    if (!settings.scheduleEnabled || settings.schedule.length === 0) {
+        return settings.defaultScreen;
+    }
+    const now = new Date();
+    const nowTime = { h: now.getHours(), m: now.getMinutes() };
+
+    for (const item of settings.schedule) {
+        if (isTimeInRange(nowTime, parseTime(item.start), parseTime(item.end))) {
+            return item.screen;
+        }
+    }
+    return settings.defaultScreen;
+}
+
+let scheduleCheckTimer = null;
+
+function startScheduleChecker() {
+    if (scheduleCheckTimer) clearInterval(scheduleCheckTimer);
+    if (!settings.scheduleEnabled || settings.schedule.length === 0) return;
+
+    // 每 30 秒检查一次
+    scheduleCheckTimer = setInterval(() => {
+        const targetScreenId = getScreenForCurrentTime();
+        const targetIdx = SCREENS.findIndex(s => s.id === targetScreenId);
+        if (targetIdx >= 0 && targetIdx !== currentScreenIndex && !isTransitioning) {
+            switchScreen(targetIdx);
+        }
+    }, 30000);
+
+    // 立即检查一次
+    const targetScreenId = getScreenForCurrentTime();
+    const targetIdx = SCREENS.findIndex(s => s.id === targetScreenId);
+    if (targetIdx >= 0 && targetIdx !== currentScreenIndex && !isTransitioning) {
+        switchScreen(targetIdx);
+    }
+}
+
 function renderScheduleList() {
     const container = document.getElementById('schedule-list');
     container.innerHTML = '';
@@ -490,28 +520,35 @@ function renderScheduleList() {
         sel.onchange = () => {
             settings.schedule[idx].screen = sel.value;
             saveSettings();
-            restartScheduleTimer();
+            startScheduleChecker();
         };
 
-        // 间隔输入
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.min = '1';
-        input.value = item.interval;
-        input.title = '切换间隔（秒）';
-        input.onchange = () => {
-            const v = parseInt(input.value, 10);
-            if (v >= 1) {
-                settings.schedule[idx].interval = v;
-                saveSettings();
-                restartScheduleTimer();
-            }
+        // 开始时间
+        const startInput = document.createElement('input');
+        startInput.type = 'time';
+        startInput.value = item.start;
+        startInput.title = '开始时间';
+        startInput.onchange = () => {
+            settings.schedule[idx].start = startInput.value;
+            saveSettings();
+            startScheduleChecker();
         };
 
-        const unitSpan = document.createElement('span');
-        unitSpan.textContent = 's';
-        unitSpan.style.color = '#888';
-        unitSpan.style.fontSize = '11px';
+        const sep = document.createElement('span');
+        sep.textContent = '→';
+        sep.style.color = '#999';
+        sep.style.fontSize = '11px';
+
+        // 结束时间
+        const endInput = document.createElement('input');
+        endInput.type = 'time';
+        endInput.value = item.end;
+        endInput.title = '结束时间';
+        endInput.onchange = () => {
+            settings.schedule[idx].end = endInput.value;
+            saveSettings();
+            startScheduleChecker();
+        };
 
         const removeBtn = document.createElement('span');
         removeBtn.className = 'remove-btn';
@@ -520,12 +557,13 @@ function renderScheduleList() {
             settings.schedule.splice(idx, 1);
             saveSettings();
             renderScheduleList();
-            restartScheduleTimer();
+            startScheduleChecker();
         });
 
         div.appendChild(sel);
-        div.appendChild(input);
-        div.appendChild(unitSpan);
+        div.appendChild(startInput);
+        div.appendChild(sep);
+        div.appendChild(endInput);
         div.appendChild(removeBtn);
         container.appendChild(div);
     });
@@ -536,53 +574,21 @@ function renderScheduleList() {
     checkbox.onchange = () => {
         settings.scheduleEnabled = checkbox.checked;
         saveSettings();
-        restartScheduleTimer();
+        startScheduleChecker();
     };
 }
 
 // 添加定时项
 document.getElementById('add-schedule-btn').addEventListener('click', () => {
     settings.schedule.push({
-        screen: SCREENS[0].id,
-        interval: 30
+        screen: SCREENS[1].id,   // 默认选时钟
+        start: '22:00',
+        end: '08:00'
     });
     saveSettings();
     renderScheduleList();
-    restartScheduleTimer();
+    startScheduleChecker();
 });
-
-// === 定时切换执行 ===
-let scheduleTimerId = null;
-let scheduleIndex = 0;
-
-function restartScheduleTimer() {
-    if (scheduleTimerId) {
-        clearInterval(scheduleTimerId);
-        scheduleTimerId = null;
-    }
-    if (!settings.scheduleEnabled || settings.schedule.length === 0) return;
-
-    scheduleIndex = 0;
-    runNextSchedule();
-}
-
-function runNextSchedule() {
-    if (scheduleTimerId) clearTimeout(scheduleTimerId);
-    if (!settings.scheduleEnabled || settings.schedule.length === 0) return;
-
-    const item = settings.schedule[scheduleIndex % settings.schedule.length];
-    const intervalMs = item.interval * 1000;
-
-    scheduleTimerId = setTimeout(() => {
-        const targetIdx = SCREENS.findIndex(s => s.id === item.screen);
-        if (targetIdx >= 0 && targetIdx !== currentScreenIndex) {
-            const direction = targetIdx > currentScreenIndex ? 'forward' : 'backward';
-            switchScreen(targetIdx, direction);
-        }
-        scheduleIndex++;
-        runNextSchedule();
-    }, intervalMs);
-}
 
 // === 设置持久化 ===
 let settings = {
@@ -592,16 +598,12 @@ let settings = {
     scheduleEnabled: false,
 };
 
-function getSettingsPath() {
-    // 通过 Tauri 命令获取可执行文件目录
-    return 'ink-dashboard-settings.json';
-}
-
 async function loadSettings() {
     if (!window.__TAURI__?.core) return;
     try {
-        const data = await window.__TAURI__.core.invoke('load_settings');
-        if (data) {
+        const raw = await window.__TAURI__.core.invoke('load_settings');
+        if (raw) {
+            const data = JSON.parse(raw);
             settings = { ...settings, ...data };
             animDuration = settings.animDuration || 800;
         }
@@ -644,5 +646,5 @@ async function saveSettings() {
 
     animDuration = settings.animDuration || 800;
     updateControlUI();
-    restartScheduleTimer();
+    startScheduleChecker();
 })();
