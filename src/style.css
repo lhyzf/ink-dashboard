@@ -359,7 +359,7 @@ html, body {
     cursor: pointer;
 }
 .schedule-item input[type="time"] {
-    width: 72px;
+    width: 60px;
     padding: 2px 4px;
     font-family: inherit;
 }
