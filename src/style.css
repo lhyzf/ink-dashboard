@@ -199,20 +199,20 @@ html, body {
     align-items: center;
 }
 .clock-time {
-    font-size: 160px;
+    font-size: 286px;
     font-weight: 700;
-    letter-spacing: 12px;
+    letter-spacing: 20px;
     line-height: 1;
 }
 .clock-date {
-    font-size: 48px;
+    font-size: 36px;
     color: #333;
-    margin-top: 24px;
+    margin-top: 20px;
 }
 .clock-weekday {
-    font-size: 32px;
+    font-size: 24px;
     color: #666;
-    margin-top: 10px;
+    margin-top: 6px;
 }
 
 /* === 切换动画 === */
