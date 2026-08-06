@@ -258,7 +258,7 @@ html, body {
     border-radius: 10px;
     padding: 12px 18px;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0;
     backdrop-filter: blur(8px);
 }
@@ -322,13 +322,13 @@ html, body {
 /* 定时切换 */
 .schedule-controls {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    gap: 6px;
 }
 .schedule-list {
     display: flex;
+    flex-direction: column;
     gap: 4px;
-    flex-wrap: nowrap;
 }
 .schedule-item {
     display: flex;
