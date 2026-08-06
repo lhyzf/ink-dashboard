@@ -483,28 +483,28 @@ function getScreenForCurrentTime() {
 }
 
 let scheduleCheckTimer = null;
+let lastScheduleMinute = -1;
 
 function startScheduleChecker() {
     if (scheduleCheckTimer) {
-        clearTimeout(scheduleCheckTimer);
         clearInterval(scheduleCheckTimer);
         scheduleCheckTimer = null;
     }
+    lastScheduleMinute = -1;
     if (!settings.scheduleEnabled || settings.schedule.length === 0) return;
 
-    // 精确对齐到下一个分钟边界
-    const now = new Date();
-    const msUntilNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
+    // 每秒检查，精确到分钟
+    scheduleCheckTimer = setInterval(() => {
+        const now = new Date();
+        const currentMinute = now.getHours() * 60 + now.getMinutes();
+        // 仅在分钟变化时检查
+        if (currentMinute !== lastScheduleMinute) {
+            lastScheduleMinute = currentMinute;
+            checkAndSwitchBySchedule();
+        }
+    }, 1000);
 
-    scheduleCheckTimer = setTimeout(() => {
-        // 到达分钟边界，立即检查并切换
-        checkAndSwitchBySchedule();
-
-        // 之后每60秒检查一次（精确对齐分钟）
-        scheduleCheckTimer = setInterval(checkAndSwitchBySchedule, 60000);
-    }, msUntilNextMinute);
-
-    // 启动时也立即检查一次
+    // 启动时立即检查一次
     checkAndSwitchBySchedule();
 }
 
