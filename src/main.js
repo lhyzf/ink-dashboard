@@ -61,41 +61,45 @@ function switchScreen(targetIndex) {
     const fromScreen = getScreenEl(SCREENS[currentScreenIndex].id);
     const toScreen = getScreenEl(SCREENS[targetIndex].id);
 
-    // 预备：新屏幕就位，裁剪为0（不可见）
-    toScreen.classList.add('active');
+    // 第0帧：新屏幕加入布局但完全不可见，clip 裁掉全部
+    toScreen.style.display = 'block';
+    toScreen.style.visibility = 'hidden';
     toScreen.style.clip = `inset(0 ${DW}px 0 0)`;
 
     bar.style.display = 'block';
     bar.style.left = '0px';
     bar.style.width = BAR_WIDTH + 'px';
 
-    const startTime = performance.now();
+    // 第1帧：浏览器已渲染 visibility:hidden + clip，现在开始动画
+    requestAnimationFrame(() => {
+        toScreen.style.visibility = 'visible';
+        const startTime = performance.now();
 
-    function animate(now) {
-        const elapsed = now - startTime;
-        const progress = Math.min(elapsed / animDuration, 1);
-        const barX = progress * DW;
+        function animate(now) {
+            const elapsed = now - startTime;
+            const progress = Math.min(elapsed / animDuration, 1);
+            const barX = progress * DW;
 
-        // 黑条位置
-        bar.style.left = barX + 'px';
+            bar.style.left = barX + 'px';
+            toScreen.style.clip = `inset(0 ${DW - barX}px 0 0)`;
 
-        // 新屏幕：裁掉右边（barX左边露出新界面）
-        toScreen.style.clip = `inset(0 ${DW - barX}px 0 0)`;
-
-        if (progress < 1) {
-            requestAnimationFrame(animate);
-        } else {
-            // 动画结束
-            bar.style.display = 'none';
-            toScreen.style.clip = '';
-            fromScreen.classList.remove('active');
-            currentScreenIndex = targetIndex;
-            isTransitioning = false;
-            updateControlUI();
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                bar.style.display = 'none';
+                toScreen.style.clip = '';
+                toScreen.style.visibility = '';
+                toScreen.classList.add('active');
+                fromScreen.style.display = 'none';
+                fromScreen.classList.remove('active');
+                currentScreenIndex = targetIndex;
+                isTransitioning = false;
+                updateControlUI();
+            }
         }
-    }
 
-    requestAnimationFrame(animate);
+        requestAnimationFrame(animate);
+    });
 }
 
 // === 折线图 ===
