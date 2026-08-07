@@ -51,7 +51,7 @@ function getCurrentScreenId() {
 
 // === 屏幕切换动画（黑白条纹从左往右划过，清除墨水屏残影） ===
 let animDuration = 800;
-const BAR_WIDTH = 80;
+const BAR_WIDTH = 400;
 
 function switchScreen(targetIndex) {
     if (targetIndex === currentScreenIndex || isTransitioning) return;
