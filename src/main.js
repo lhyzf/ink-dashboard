@@ -64,28 +64,29 @@ function switchScreen(targetIndex) {
     // 第0帧：新屏幕加入布局但完全不可见，老屏幕开始裁剪左侧
     toScreen.style.display = 'block';
     toScreen.style.visibility = 'hidden';
-    toScreen.style.clipPath = `inset(0 ${DW}px 0 0)`;
+    toScreen.style.clipPath = `inset(0 ${DW + BAR_WIDTH}px 0 0)`;
     fromScreen.style.clipPath = 'inset(0 0 0 0)';
 
     bar.style.display = 'block';
-    bar.style.left = '0px';
+    bar.style.left = -BAR_WIDTH + 'px';
     bar.style.width = BAR_WIDTH + 'px';
 
     // 第1帧：浏览器已渲染初始状态，开始动画
     requestAnimationFrame(() => {
         toScreen.style.visibility = 'visible';
         const startTime = performance.now();
+        const totalDist = DW + BAR_WIDTH;
 
         function animate(now) {
             const elapsed = now - startTime;
             const progress = Math.min(elapsed / animDuration, 1);
-            const barX = progress * DW;
+            const barX = progress * totalDist - BAR_WIDTH;
 
             bar.style.left = barX + 'px';
-            // 新屏幕：barX左侧露出
-            toScreen.style.clipPath = `inset(0 ${DW - barX}px 0 0)`;
+            // 新屏幕：barX+BAR_WIDTH左侧露出
+            toScreen.style.clipPath = `inset(0 ${totalDist - barX - BAR_WIDTH}px 0 0)`;
             // 老屏幕：barX左侧裁掉
-            fromScreen.style.clipPath = `inset(0 0 0 ${barX}px)`;
+            fromScreen.style.clipPath = `inset(0 0 0 ${barX + BAR_WIDTH}px)`;
 
             if (progress < 1) {
                 requestAnimationFrame(animate);
