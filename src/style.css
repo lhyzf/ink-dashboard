@@ -224,10 +224,10 @@ html, body {
     height: 100%;
     background: repeating-linear-gradient(
         to right,
-        #000 0px,
-        #000 50px,
+        #fff 0px,
         #fff 50px,
-        #fff 100px
+        #000 50px,
+        #000 100px
     );
     z-index: 50;
     pointer-events: none;
