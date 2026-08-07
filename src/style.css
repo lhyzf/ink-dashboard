@@ -225,9 +225,9 @@ html, body {
     background: repeating-linear-gradient(
         to right,
         #000 0px,
-        #000 6px,
-        #fff 6px,
-        #fff 10px
+        #000 50px,
+        #fff 50px,
+        #fff 100px
     );
     z-index: 50;
     pointer-events: none;
