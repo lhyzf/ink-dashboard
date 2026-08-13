@@ -392,6 +392,22 @@ setInterval(() => {
     }
 }, 1000);
 
+// === 全屏切换 (F11) ===
+document.addEventListener('keydown', async (e) => {
+    if (e.key === 'F11') {
+        e.preventDefault();
+        if (window.__TAURI__?.window) {
+            try {
+                const win = window.__TAURI__.window.getCurrentWindow();
+                const isFull = await win.isFullscreen();
+                await win.setFullscreen(!isFull);
+            } catch (e) {
+                console.warn('全屏切换失败:', e);
+            }
+        }
+    }
+});
+
 // === 控制层 ===
 const controlOverlay = document.getElementById('control-overlay');
 
