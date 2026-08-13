@@ -175,6 +175,7 @@ let gpuModel = '--';
 let selectedIface = null;
 let ifaceList = [];
 let activeSourceId = '__local__';
+let activeSourceName = '本地';
 let lastDataTime = Date.now();
 
 function dotColor(ts) {
@@ -197,6 +198,9 @@ const dom = {
     sourceDot: $('source-dot'),
     sourceName: $('source-name'),
     sourcePopup: $('source-popup'),
+    offlineOverlay: $('offline-overlay'),
+    offlineDeviceName: $('offline-device-name'),
+    offlineTime: $('offline-time'),
 };
 
 // === 网络接口选择器 ===
@@ -289,6 +293,7 @@ function renderSourcePopup(list) {
 
 async function switchSource(id, name) {
     activeSourceId = id;
+    activeSourceName = name;
     dom.sourceName.textContent = name;
     lastDataTime = Date.now();
     dom.sourceDot.style.background = dotColor(lastDataTime);
@@ -321,6 +326,9 @@ document.addEventListener('click', () => {
 function updateUI(info) {
     lastDataTime = Date.now();
     dom.sourceDot.style.background = dotColor(lastDataTime);
+    
+    // 隐藏离线提示
+    dom.offlineOverlay.classList.remove('visible');
 
     if (info.cpu_usage?.length) {
         const avg = info.cpu_usage.reduce((a, b) => a + b) / info.cpu_usage.length;
@@ -365,6 +373,23 @@ function updateUI(info) {
 // === 定期更新活跃源指示灯颜色 ===
 setInterval(() => {
     dom.sourceDot.style.background = dotColor(lastDataTime);
+}, 1000);
+
+// === 离线检测定时器 ===
+const OFFLINE_THRESHOLD = 10; // 10秒
+setInterval(() => {
+    const now = Date.now();
+    const elapsed = (now - lastDataTime) / 1000;
+    
+    if (elapsed >= OFFLINE_THRESHOLD) {
+        // 显示离线提示
+        dom.offlineDeviceName.textContent = activeSourceName;
+        dom.offlineTime.textContent = `已离线 ${Math.floor(elapsed)} 秒`;
+        dom.offlineOverlay.classList.add('visible');
+    } else {
+        // 隐藏离线提示
+        dom.offlineOverlay.classList.remove('visible');
+    }
 }, 1000);
 
 // === 控制层 ===

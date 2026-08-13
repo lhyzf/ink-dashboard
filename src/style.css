@@ -215,6 +215,47 @@ html, body {
     margin-top: 6px;
 }
 
+/* === 离线提示层 === */
+#offline-overlay {
+    position: absolute;
+    left: 30px;
+    top: 380px;
+    width: 1220px;
+    height: 310px;
+    background: #fff;
+    z-index: 200;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+}
+#offline-overlay.visible {
+    display: flex;
+}
+.offline-content {
+    text-align: center;
+}
+.offline-device-name {
+    font-size: 72px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    line-height: 1.2;
+    margin-bottom: 20px;
+}
+.offline-status {
+    font-size: 48px;
+    font-weight: 600;
+    color: #e53935;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+.offline-time {
+    font-size: 32px;
+    color: #666;
+}
+
 /* === 切换动画 === */
 #transition-bar {
     position: absolute;
