@@ -19,16 +19,16 @@ window.addEventListener('resize', applyScale);
 const WEEKDAYS = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const pad2 = n => String(n).padStart(2, '0');
 
-// DeepSeek 峰谷时段（北京时间 UTC+8）
-// 峰时: 08:30 - 00:30（跨午夜）
-// 谷时: 00:30 - 08:30
+// DeepSeek 峰谷时段（北京时间 UTC+8，2026-08-17 起生效）
+// 峰时: 09:00-12:00, 14:00-18:00
+// 谷时: 其余时间
 function getDeepSeekPeakValley() {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    if (mins >= 30 && mins < 510) { // 00:30 - 08:30
-        return { label: '谷', range: '00:30-08:30' };
+    if ((mins >= 540 && mins < 720) || (mins >= 840 && mins < 1080)) {
+        return { label: '峰', range: '09-12 / 14-18' };
     } else {
-        return { label: '峰', range: '08:30-00:30' };
+        return { label: '谷', range: '其余时段' };
     }
 }
 
