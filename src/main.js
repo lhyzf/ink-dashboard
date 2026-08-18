@@ -4,7 +4,13 @@ const canvasEl = document.getElementById('canvas');
 
 function applyScale() {
     const s = Math.min(window.innerWidth / DW, window.innerHeight / DH);
-    canvasEl.style.transform = `translate(-50%, -50%) scale(${s})`;
+    // 显示比例矫正：根据实际屏幕比例倒推 scaleX
+    const rw = (settings && settings.displayRatioW) || DW;
+    const rh = (settings && settings.displayRatioH) || DH;
+    const designRatio = DW / DH;
+    const displayRatio = rw / rh;
+    const correctionX = designRatio / displayRatio;
+    canvasEl.style.transform = `translate(-50%, -50%) scale(${s}) scaleX(${correctionX})`;
 }
 applyScale();
 window.addEventListener('resize', applyScale);
@@ -12,6 +18,28 @@ window.addEventListener('resize', applyScale);
 // === 时间（两个屏幕共享） ===
 const WEEKDAYS = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 const pad2 = n => String(n).padStart(2, '0');
+
+// DeepSeek 峰谷时段（北京时间 UTC+8）
+// 峰时: 08:30 - 00:30（跨午夜）
+// 谷时: 00:30 - 08:30
+function getDeepSeekPeakValley() {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins >= 30 && mins < 510) { // 00:30 - 08:30
+        return { label: '谷', range: '00:30-08:30' };
+    } else {
+        return { label: '峰', range: '08:30-00:30' };
+    }
+}
+
+function updatePeakValley() {
+    const pv = getDeepSeekPeakValley();
+    const text = `${pv.label} ${pv.range}`;
+    const el1 = document.getElementById('peak-valley');
+    const el2 = document.getElementById('clock-peak-valley');
+    if (el1) el1.textContent = text;
+    if (el2) el2.textContent = text;
+}
 
 function updateTime() {
     const d = new Date();
@@ -28,6 +56,9 @@ function updateTime() {
     document.getElementById('clock-time').textContent = timeStr;
     document.getElementById('clock-date').textContent = dateStr;
     document.getElementById('clock-weekday').textContent = weekStr;
+
+    // 峰谷显示
+    updatePeakValley();
 }
 setInterval(updateTime, 1000);
 updateTime();
@@ -478,11 +509,32 @@ function renderAnimDuration() {
     };
 }
 
+// 渲染显示比例设置
+function renderDisplayRatio() {
+    const inputW = document.getElementById('ratio-w');
+    const inputH = document.getElementById('ratio-h');
+    inputW.value = settings.displayRatioW || 16;
+    inputH.value = settings.displayRatioH || 9;
+    const onChange = () => {
+        const w = parseInt(inputW.value, 10);
+        const h = parseInt(inputH.value, 10);
+        if (w > 0 && h > 0) {
+            settings.displayRatioW = w;
+            settings.displayRatioH = h;
+            saveSettings();
+            applyScale();
+        }
+    };
+    inputW.onchange = onChange;
+    inputH.onchange = onChange;
+}
+
 // 更新控制层 UI
 function updateControlUI() {
     renderScreenBtns();
     renderDefaultScreenSelect();
     renderAnimDuration();
+    renderDisplayRatio();
     renderScheduleList();
 }
 
@@ -658,6 +710,8 @@ let settings = {
     animDuration: 800,
     schedule: [],
     scheduleEnabled: false,
+    displayRatioW: 16,
+    displayRatioH: 9,
 };
 
 async function loadSettings() {
@@ -707,6 +761,7 @@ async function saveSettings() {
     }
 
     animDuration = settings.animDuration || 800;
+    applyScale();
     updateControlUI();
     startScheduleChecker();
 })();
