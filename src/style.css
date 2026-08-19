@@ -52,7 +52,7 @@ html, body {
 .time { font-size: 128px; font-weight: 700; letter-spacing: 8px; line-height: 1; }
 .date-weekday-row {
     display: flex;
-    align-items: stretch;
+    align-items: center;
     margin-top: 18px;
     gap: 14px;
 }
@@ -233,7 +233,6 @@ html, body {
 .clock-date {
     font-size: 36px;
     color: #333;
-    margin-top: 20px;
 }
 .clock-weekday {
     font-size: 24px;
@@ -241,14 +240,17 @@ html, body {
     margin-top: 6px;
 }
 .clock-peak-valley {
-    display: inline-block;
-    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+    font-size: 32px;
     font-weight: 600;
-    padding: 4px 16px;
     border: 1.5px solid #888;
     border-radius: 8px;
     color: #333;
-    margin-top: 14px;
     letter-spacing: 1px;
 }
 
