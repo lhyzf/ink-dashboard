@@ -17,12 +17,22 @@ const DW = 1280, DH = 720;
 const canvasEl = document.getElementById('canvas');
 
 function applyScale() {
+    const rw = settings.displayRatioW || 16;
+    const rh = settings.displayRatioH || 9;
+    const actualRatio = rw / rh;
+    const designRatio = DW / DH;
+    const hx = actualRatio / designRatio;
+
+    // 渲染分辨率：1280*hx × 720（如18:9→1440×720）
+    canvasEl.style.width = (DW * hx) + 'px';
+    canvasEl.style.height = DH + 'px';
+
+    // CSS 自定义属性：面板位置按渲染分辨率布局
+    document.documentElement.style.setProperty('--hx', hx);
+
+    // scaleX(1/hx) 压回 16:9，scale(s) 适配窗口
     const s = Math.min(window.innerWidth / DW, window.innerHeight / DH);
-    // 显示比例矫正：根据实际屏幕比例倒推 scaleX
-    const rw = settings.displayRatioW || DW;
-    const rh = settings.displayRatioH || DH;
-    const correctionX = (DW / DH) / (rw / rh);
-    canvasEl.style.transform = `translate(-50%, -50%) scale(${s}) scaleX(${correctionX})`;
+    canvasEl.style.transform = `translate(-50%, -50%) scale(${s}) scaleX(${1 / hx})`;
 }
 applyScale();
 window.addEventListener('resize', applyScale);
@@ -155,25 +165,27 @@ function switchScreen(targetIndex) {
 }
 
 // === 折线图 ===
-const CHART_W = 354, CHART_H = 190, DPR = 2;
+const CHART_H = 190, DPR = 2;
 const MAX_POINTS = 60;
 const cpuHistory = [];
 const gpuHistory = [];
 
 function initChart(cv) {
-    cv.width = CHART_W * DPR;
+    // 使用 CSS 计算后的宽度（受 --hx 影响）
+    const displayW = cv.getBoundingClientRect().width || 354;
+    cv.width = displayW * DPR;
     cv.height = CHART_H * DPR;
-    cv.style.width = CHART_W + 'px';
     cv.style.height = CHART_H + 'px';
     const ctx = cv.getContext('2d');
     ctx.scale(DPR, DPR);
-    return ctx;
+    return { ctx, w: displayW };
 }
-const cpuCtx = initChart(document.getElementById('cpu-c'));
-const gpuCtx = initChart(document.getElementById('gpu-c'));
+const cpuChart = initChart(document.getElementById('cpu-c'));
+const gpuChart = initChart(document.getElementById('gpu-c'));
 
-function drawChart(ctx, data, color) {
-    const w = CHART_W, h = CHART_H, pt = 16, pb = 6, pl = 6, pr = 6;
+function drawChart(chart, data, color) {
+    const w = chart.w, h = CHART_H, pt = 16, pb = 6, pl = 6, pr = 6;
+    const ctx = chart.ctx;
     const mx = 100;
     ctx.clearRect(0, 0, w, h);
     if (data.length < 2) return;
@@ -381,7 +393,7 @@ function updateUI(info) {
         cpuHistory.push(avg);
         if (cpuHistory.length > MAX_POINTS) cpuHistory.shift();
         dom.cpuV.textContent = avg.toFixed(1) + '%';
-        drawChart(cpuCtx, cpuHistory, '#888');
+        drawChart(cpuChart, cpuHistory, '#888');
     }
     dom.cpuI.textContent = info.cpu_model + ' · ' + info.cpu_cores + ' cores';
 
@@ -390,7 +402,7 @@ function updateUI(info) {
     gpuHistory.push(gv);
     if (gpuHistory.length > MAX_POINTS) gpuHistory.shift();
     dom.gpuV.textContent = Math.round(gv) + '%';
-    drawChart(gpuCtx, gpuHistory, '#888');
+    drawChart(gpuChart, gpuHistory, '#888');
     dom.gpuI.textContent = gpuModel;
 
     if (info.memory_total > 0) {

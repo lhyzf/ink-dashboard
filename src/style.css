@@ -42,8 +42,8 @@ html, body {
 
 /* === 屏幕1：系统仪表盘 === */
 .time-box {
-    left: 30px; top: 30px;
-    width: 805px; height: 330px;
+    left: calc(30px * var(--hx, 1)); top: 30px;
+    width: calc(805px * var(--hx, 1)); height: 330px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -68,8 +68,8 @@ html, body {
 }
 
 .mem-disk-box {
-    left: 860px; top: 30px;
-    width: 390px; height: 330px;
+    left: calc(860px * var(--hx, 1)); top: 30px;
+    width: calc(390px * var(--hx, 1)); height: 330px;
     padding: 16px 18px;
     display: flex;
     flex-direction: column;
@@ -99,20 +99,20 @@ html, body {
 .mem-disk-box .divider { height: 1px; background: #e0e0e0; }
 
 .cpu-box {
-    left: 30px; top: 380px;
-    width: 390px; height: 310px;
+    left: calc(30px * var(--hx, 1)); top: 380px;
+    width: calc(390px * var(--hx, 1)); height: 310px;
     padding: 16px 18px;
     overflow: hidden;
 }
 .gpu-box {
-    left: 445px; top: 380px;
-    width: 390px; height: 310px;
+    left: calc(445px * var(--hx, 1)); top: 380px;
+    width: calc(390px * var(--hx, 1)); height: 310px;
     padding: 16px 18px;
     overflow: hidden;
 }
 .net-box {
-    left: 860px; top: 380px;
-    width: 390px; height: 310px;
+    left: calc(860px * var(--hx, 1)); top: 380px;
+    width: calc(390px * var(--hx, 1)); height: 310px;
     padding: 16px 18px;
     display: flex;
     flex-direction: column;
@@ -126,7 +126,7 @@ html, body {
 .box-value { font-size: 24px; font-weight: 600; line-height: 1.2; }
 .box-info { font-size: 11px; color: #999; margin-top: 4px; }
 
-.chart-canvas { display: block; width: 354px; height: 180px; margin-top: 8px; }
+.chart-canvas { display: block; width: calc(354px * var(--hx, 1)); height: 180px; margin-top: 8px; }
 
 .bar-track {
     width: 100%; height: 10px;
@@ -243,9 +243,9 @@ html, body {
 /* === 离线提示层 === */
 #offline-overlay {
     position: absolute;
-    left: 30px;
+    left: calc(30px * var(--hx, 1));
     top: 380px;
-    width: 1220px;
+    width: calc(1220px * var(--hx, 1));
     height: 310px;
     background: #fff;
     z-index: 200;
