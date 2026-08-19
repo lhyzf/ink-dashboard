@@ -120,7 +120,8 @@ function switchScreen(targetIndex) {
     // 第0帧：新屏幕加入布局但完全不可见，老屏幕开始裁剪左侧
     toScreen.style.display = 'block';
     toScreen.style.visibility = 'hidden';
-    toScreen.style.clipPath = `inset(0 ${DW + BAR_WIDTH}px 0 0)`;
+    const canvasW = parseFloat(canvasEl.style.width) || DW;
+    toScreen.style.clipPath = `inset(0 ${canvasW + BAR_WIDTH}px 0 0)`;
     fromScreen.style.clipPath = 'inset(0 0 0 0)';
 
     bar.style.display = 'block';
@@ -131,7 +132,7 @@ function switchScreen(targetIndex) {
     requestAnimationFrame(() => {
         toScreen.style.visibility = 'visible';
         const startTime = performance.now();
-        const totalDist = DW + BAR_WIDTH;
+        const totalDist = canvasW + BAR_WIDTH;
 
         function animate(now) {
             const elapsed = now - startTime;
