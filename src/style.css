@@ -497,3 +497,41 @@ html, body {
 .ratio-input {
     width: 40px;
 }
+
+/* 峰时时段设置 */
+.peak-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.peak-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.peak-item {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.peak-item input[type="time"] {
+    width: 56px;
+    font-size: 11px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 2px 4px;
+    background: #fff;
+    color: #333;
+    outline: none;
+    cursor: pointer;
+}
+.peak-item .remove-btn {
+    cursor: pointer;
+    color: #999;
+    font-size: 14px;
+    line-height: 1;
+    margin-left: 1px;
+}
+.peak-item .remove-btn:hover { color: #e53935; }

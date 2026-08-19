@@ -5,11 +5,12 @@ const canvasEl = document.getElementById('canvas');
 function applyScale() {
     const s = Math.min(window.innerWidth / DW, window.innerHeight / DH);
     // 显示比例矫正：根据实际屏幕比例倒推 scaleX
-    const rw = (settings && settings.displayRatioW) || DW;
-    const rh = (settings && settings.displayRatioH) || DH;
-    const designRatio = DW / DH;
-    const displayRatio = rw / rh;
-    const correctionX = designRatio / displayRatio;
+    let correctionX = 1;
+    if (typeof settings !== 'undefined') {
+        const rw = settings.displayRatioW || DW;
+        const rh = settings.displayRatioH || DH;
+        correctionX = (DW / DH) / (rw / rh);
+    }
     canvasEl.style.transform = `translate(-50%, -50%) scale(${s}) scaleX(${correctionX})`;
 }
 applyScale();
@@ -20,21 +21,24 @@ const WEEKDAYS = ['星期日','星期一','星期二','星期三','星期四','�
 const pad2 = n => String(n).padStart(2, '0');
 
 // DeepSeek 峰谷时段（北京时间 UTC+8，2026-08-17 起生效）
-// 峰时: 09:00-12:00, 14:00-18:00
-// 谷时: 其余时间
-function getDeepSeekPeakValley() {
+// 默认峰时: 09:00-12:00, 14:00-18:00，可通过 settings.peakRanges 配置
+function isPeakTime() {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    if ((mins >= 540 && mins < 720) || (mins >= 840 && mins < 1080)) {
-        return { label: '峰', range: '09-12 / 14-18' };
-    } else {
-        return { label: '谷', range: '其余时段' };
+    const ranges = (typeof settings !== 'undefined' && settings.peakRanges) || [
+        { start: '09:00', end: '12:00' },
+        { start: '14:00', end: '18:00' },
+    ];
+    for (const r of ranges) {
+        const [sh, sm] = r.start.split(':').map(Number);
+        const [eh, em] = r.end.split(':').map(Number);
+        if (mins >= sh * 60 + sm && mins < eh * 60 + em) return true;
     }
+    return false;
 }
 
 function updatePeakValley() {
-    const pv = getDeepSeekPeakValley();
-    const text = `${pv.label} ${pv.range}`;
+    const text = isPeakTime() ? '峰' : '谷';
     const el1 = document.getElementById('peak-valley');
     const el2 = document.getElementById('clock-peak-valley');
     if (el1) el1.textContent = text;
@@ -529,12 +533,59 @@ function renderDisplayRatio() {
     inputH.onchange = onChange;
 }
 
+// 渲染峰时时段设置
+function renderPeakRanges() {
+    const container = document.getElementById('peak-list');
+    container.innerHTML = '';
+    settings.peakRanges.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'peak-item';
+
+        const startInput = document.createElement('input');
+        startInput.type = 'time';
+        startInput.value = item.start;
+        startInput.onchange = () => {
+            settings.peakRanges[idx].start = startInput.value;
+            saveSettings();
+        };
+
+        const sep = document.createElement('span');
+        sep.textContent = '→';
+        sep.style.color = '#999';
+        sep.style.fontSize = '11px';
+
+        const endInput = document.createElement('input');
+        endInput.type = 'time';
+        endInput.value = item.end;
+        endInput.onchange = () => {
+            settings.peakRanges[idx].end = endInput.value;
+            saveSettings();
+        };
+
+        const removeBtn = document.createElement('span');
+        removeBtn.className = 'remove-btn';
+        removeBtn.textContent = '×';
+        removeBtn.addEventListener('click', () => {
+            settings.peakRanges.splice(idx, 1);
+            saveSettings();
+            renderPeakRanges();
+        });
+
+        div.appendChild(startInput);
+        div.appendChild(sep);
+        div.appendChild(endInput);
+        div.appendChild(removeBtn);
+        container.appendChild(div);
+    });
+}
+
 // 更新控制层 UI
 function updateControlUI() {
     renderScreenBtns();
     renderDefaultScreenSelect();
     renderAnimDuration();
     renderDisplayRatio();
+    renderPeakRanges();
     renderScheduleList();
 }
 
@@ -704,6 +755,12 @@ document.getElementById('add-schedule-btn').addEventListener('click', () => {
     startScheduleChecker();
 });
 
+document.getElementById('add-peak-btn').addEventListener('click', () => {
+    settings.peakRanges.push({ start: '09:00', end: '12:00' });
+    saveSettings();
+    renderPeakRanges();
+});
+
 // === 设置持久化 ===
 let settings = {
     defaultScreen: 'screen-dashboard',
@@ -712,6 +769,10 @@ let settings = {
     scheduleEnabled: false,
     displayRatioW: 16,
     displayRatioH: 9,
+    peakRanges: [
+        { start: '09:00', end: '12:00' },
+        { start: '14:00', end: '18:00' },
+    ],
 };
 
 async function loadSettings() {
