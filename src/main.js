@@ -1,3 +1,17 @@
+// === 设置（必须在最前面声明，供 applyScale 等函数使用） ===
+var settings = {
+    defaultScreen: 'screen-dashboard',
+    animDuration: 800,
+    schedule: [],
+    scheduleEnabled: false,
+    displayRatioW: 16,
+    displayRatioH: 9,
+    peakRanges: [
+        { start: '09:00', end: '12:00' },
+        { start: '14:00', end: '18:00' },
+    ],
+};
+
 // === 画布缩放 ===
 const DW = 1280, DH = 720;
 const canvasEl = document.getElementById('canvas');
@@ -5,12 +19,9 @@ const canvasEl = document.getElementById('canvas');
 function applyScale() {
     const s = Math.min(window.innerWidth / DW, window.innerHeight / DH);
     // 显示比例矫正：根据实际屏幕比例倒推 scaleX
-    let correctionX = 1;
-    if (typeof settings !== 'undefined') {
-        const rw = settings.displayRatioW || DW;
-        const rh = settings.displayRatioH || DH;
-        correctionX = (DW / DH) / (rw / rh);
-    }
+    const rw = settings.displayRatioW || DW;
+    const rh = settings.displayRatioH || DH;
+    const correctionX = (DW / DH) / (rw / rh);
     canvasEl.style.transform = `translate(-50%, -50%) scale(${s}) scaleX(${correctionX})`;
 }
 applyScale();
@@ -25,7 +36,7 @@ const pad2 = n => String(n).padStart(2, '0');
 function isPeakTime() {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    const ranges = (typeof settings !== 'undefined' && settings.peakRanges) || [
+    const ranges = settings.peakRanges || [
         { start: '09:00', end: '12:00' },
         { start: '14:00', end: '18:00' },
     ];
@@ -762,19 +773,6 @@ document.getElementById('add-peak-btn').addEventListener('click', () => {
 });
 
 // === 设置持久化 ===
-let settings = {
-    defaultScreen: 'screen-dashboard',
-    animDuration: 800,
-    schedule: [],
-    scheduleEnabled: false,
-    displayRatioW: 16,
-    displayRatioH: 9,
-    peakRanges: [
-        { start: '09:00', end: '12:00' },
-        { start: '14:00', end: '18:00' },
-    ],
-};
-
 async function loadSettings() {
     if (!window.__TAURI__?.core) return;
     try {
