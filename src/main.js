@@ -219,13 +219,13 @@ function switchScreenFlicker(targetIndex) {
         }, step.delay);
     });
 
-    // cleanup：等最终白帧渲染后再移除
+    // cleanup：最终白帧结束后立即移除
     setTimeout(() => {
         overlay.style.display = 'none';
         currentScreenIndex = targetIndex;
         isTransitioning = false;
         updateControlUI();
-    }, delay + halfPeriod);
+    }, delay);
 }
 
 // === 折线图 ===
