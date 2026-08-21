@@ -185,8 +185,8 @@ function switchScreenFlicker(targetIndex) {
 
     const dur = settings.animConfig.flicker.duration;
     const cycles = settings.animConfig.flicker.cycles;
-    // N次循环 = 2N个半周期，最后一帧停白 = 2N+1个阶段
-    const halfPeriod = dur / (2 * cycles + 1);
+    // N次循环 = 2N个半周期（初始黑占1个，后续2N-1个setTimeout）
+    const halfPeriod = dur / (2 * cycles);
 
     // 准备新屏幕
     toScreen.style.display = 'block';
@@ -203,15 +203,15 @@ function switchScreenFlicker(targetIndex) {
     toScreen.style.visibility = 'visible';
     toScreen.classList.add('active');
 
-    // 构建闪烁序列：初始已黑 → 白 → 黑 → 白... → 白（最后一帧白）
-    // 2N个半周期（跳过初始黑），最终白
-    let delay = halfPeriod; // 第一个半周期保持黑色
+    // 构建闪烁序列：初始已黑(占1个半周期) → 白 → 黑 → ... → 白(末尾)
+    // 共2N个半周期，第0个是初始黑（不需setTimeout），后续2N-1个
+    let delay = halfPeriod;
     const steps = [];
-    for (let i = 0; i < 2 * cycles; i++) {
+    for (let i = 0; i < 2 * cycles - 1; i++) {
         steps.push({ bg: i % 2 === 0 ? '#fff' : '#000', delay: delay });
         delay += halfPeriod;
     }
-    steps.push({ bg: '#fff', delay: delay }); // 最终白
+    // 循环末尾已停在白色，无需额外步骤
 
     steps.forEach(step => {
         setTimeout(() => {
@@ -219,15 +219,13 @@ function switchScreenFlicker(targetIndex) {
         }, step.delay);
     });
 
-    // 结束
+    // cleanup：等最终白帧渲染后再移除
     setTimeout(() => {
         overlay.style.display = 'none';
-        toScreen.style.clipPath = '';
-        toScreen.style.visibility = '';
         currentScreenIndex = targetIndex;
         isTransitioning = false;
         updateControlUI();
-    }, dur);
+    }, delay + halfPeriod);
 }
 
 // === 折线图 ===
