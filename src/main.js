@@ -3,7 +3,7 @@ var settings = {
     defaultScreen: 'screen-dashboard',
     animType: 'stripe',
     animConfig: {
-        stripe: { duration: 800, barWidth: 400 },
+        stripe: { duration: 800, barWidth: 400, stripeRepeats: 4 },
         flicker: { duration: 800, cycles: 4 },
     },
     schedule: [],
@@ -139,6 +139,10 @@ function switchScreenStripe(targetIndex) {
     bar.style.display = 'block';
     bar.style.left = -barWidth + 'px';
     bar.style.width = barWidth + 'px';
+    // 动态设置条纹：每条宽度 = barWidth / (2 * stripeRepeats)
+    const repeats = settings.animConfig.stripe.stripeRepeats;
+    const stripeW = barWidth / (2 * repeats);
+    bar.style.background = `repeating-linear-gradient(to right, #fff 0px, #fff ${stripeW}px, #000 ${stripeW}px, #000 ${stripeW * 2}px)`;
 
     requestAnimationFrame(() => {
         toScreen.style.visibility = 'visible';
@@ -642,6 +646,17 @@ function renderAnimTypeUI() {
                 }
             };
         }
+        const repInput = document.getElementById('stripe-repeats');
+        if (repInput) {
+            repInput.value = settings.animConfig.stripe.stripeRepeats;
+            repInput.onchange = () => {
+                const v = parseInt(repInput.value, 10);
+                if (v >= 1) {
+                    settings.animConfig.stripe.stripeRepeats = v;
+                    saveSettings();
+                }
+            };
+        }
     } else {
         const durInput = document.getElementById('flicker-duration');
         const cycInput = document.getElementById('flicker-cycles');
@@ -926,7 +941,7 @@ async function loadSettings() {
             // 兼容旧格式：animDuration → animConfig.stripe.duration
             if (data.animDuration && !data.animConfig) {
                 data.animConfig = {
-                    stripe: { duration: data.animDuration, barWidth: 400 },
+                    stripe: { duration: data.animDuration, barWidth: 400, stripeRepeats: 4 },
                     flicker: { duration: 800, cycles: 4 },
                 };
                 delete data.animDuration;
@@ -934,13 +949,14 @@ async function loadSettings() {
             if (!data.animType) data.animType = 'stripe';
             if (!data.animConfig) {
                 data.animConfig = {
-                    stripe: { duration: 800, barWidth: 400 },
+                    stripe: { duration: 800, barWidth: 400, stripeRepeats: 4 },
                     flicker: { duration: 800, cycles: 4 },
                 };
             }
             // 补全可能缺失的字段
-            if (data.animConfig.stripe && !data.animConfig.stripe.barWidth) {
-                data.animConfig.stripe.barWidth = 400;
+            if (data.animConfig.stripe) {
+                if (!data.animConfig.stripe.barWidth) data.animConfig.stripe.barWidth = 400;
+                if (!data.animConfig.stripe.stripeRepeats) data.animConfig.stripe.stripeRepeats = 4;
             }
             settings = { ...settings, ...data };
             animDuration = settings.animConfig.stripe.duration;
