@@ -203,8 +203,9 @@ function switchScreenFlicker(targetIndex) {
     toScreen.style.visibility = 'visible';
     toScreen.classList.add('active');
 
-    // 构建闪烁序列：黑→白→黑→白...→白（最后一帧白）
-    let delay = 0;
+    // 构建闪烁序列：初始已黑 → 白 → 黑 → 白... → 白（最后一帧白）
+    // 2N个半周期（跳过初始黑），最终白
+    let delay = halfPeriod; // 第一个半周期保持黑色
     const steps = [];
     for (let i = 0; i < 2 * cycles; i++) {
         steps.push({ bg: i % 2 === 0 ? '#fff' : '#000', delay: delay });
