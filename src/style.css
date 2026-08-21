@@ -314,6 +314,16 @@ html, body {
     display: none;
 }
 
+/* 黑白闪烁动画覆盖层（fixed 覆盖全屏，包括画布外的黑边区域） */
+#flicker-overlay {
+    position: fixed;
+    left: 0; top: 0; right: 0; bottom: 0;
+    z-index: 9999;
+    pointer-events: none;
+    display: none;
+    background: #000;
+}
+
 /* === 控制层 === */
 #control-overlay {
     position: absolute;
@@ -511,6 +521,11 @@ html, body {
 }
 .ratio-input {
     width: 40px;
+}
+
+/* 条纹宽度输入 */
+#stripe-bar-width {
+    width: 50px;
 }
 
 /* 峰时时段设置 */

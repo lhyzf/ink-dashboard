@@ -1,7 +1,11 @@
 // === 设置（必须在最前面声明，供 applyScale 等函数使用） ===
 var settings = {
     defaultScreen: 'screen-dashboard',
-    animDuration: 800,
+    animType: 'stripe',
+    animConfig: {
+        stripe: { duration: 800, barWidth: 400 },
+        flicker: { duration: 800, cycles: 4 },
+    },
     schedule: [],
     scheduleEnabled: false,
     displayRatioW: 16,
@@ -105,45 +109,51 @@ function getCurrentScreenId() {
     return SCREENS[currentScreenIndex].id;
 }
 
-// === 屏幕切换动画（黑白条纹从左往右划过，清除墨水屏残影） ===
-let animDuration = 800;
-const BAR_WIDTH = 400;
+// === 屏幕切换动画 ===
+let animDuration = 800; // 从 settings.animConfig 读取
 
 function switchScreen(targetIndex) {
     if (targetIndex === currentScreenIndex || isTransitioning) return;
+    if (settings.animType === 'flicker') {
+        switchScreenFlicker(targetIndex);
+        return;
+    }
+    switchScreenStripe(targetIndex);
+}
+
+// --- 条纹动画（从左往右划过，清除墨水屏残影） ---
+function switchScreenStripe(targetIndex) {
     isTransitioning = true;
 
     const bar = document.getElementById('transition-bar');
     const fromScreen = getScreenEl(SCREENS[currentScreenIndex].id);
     const toScreen = getScreenEl(SCREENS[targetIndex].id);
+    const barWidth = settings.animConfig.stripe.barWidth;
 
-    // 第0帧：新屏幕加入布局但完全不可见，老屏幕开始裁剪左侧
     toScreen.style.display = 'block';
     toScreen.style.visibility = 'hidden';
     const canvasW = parseFloat(canvasEl.style.width) || DW;
-    toScreen.style.clipPath = `inset(0 ${canvasW + BAR_WIDTH}px 0 0)`;
+    toScreen.style.clipPath = `inset(0 ${canvasW + barWidth}px 0 0)`;
     fromScreen.style.clipPath = 'inset(0 0 0 0)';
 
     bar.style.display = 'block';
-    bar.style.left = -BAR_WIDTH + 'px';
-    bar.style.width = BAR_WIDTH + 'px';
+    bar.style.left = -barWidth + 'px';
+    bar.style.width = barWidth + 'px';
 
-    // 第1帧：浏览器已渲染初始状态，开始动画
     requestAnimationFrame(() => {
         toScreen.style.visibility = 'visible';
         const startTime = performance.now();
-        const totalDist = canvasW + BAR_WIDTH;
+        const totalDist = canvasW + barWidth;
+        const dur = settings.animConfig.stripe.duration;
 
         function animate(now) {
             const elapsed = now - startTime;
-            const progress = Math.min(elapsed / animDuration, 1);
-            const barX = progress * totalDist - BAR_WIDTH;
+            const progress = Math.min(elapsed / dur, 1);
+            const barX = progress * totalDist - barWidth;
 
             bar.style.left = barX + 'px';
-            // 新屏幕：barX+BAR_WIDTH左侧露出
-            toScreen.style.clipPath = `inset(0 ${totalDist - barX - BAR_WIDTH}px 0 0)`;
-            // 老屏幕：barX左侧裁掉
-            fromScreen.style.clipPath = `inset(0 0 0 ${barX + BAR_WIDTH}px)`;
+            toScreen.style.clipPath = `inset(0 ${totalDist - barX - barWidth}px 0 0)`;
+            fromScreen.style.clipPath = `inset(0 0 0 ${barX + barWidth}px)`;
 
             if (progress < 1) {
                 requestAnimationFrame(animate);
@@ -163,6 +173,60 @@ function switchScreen(targetIndex) {
 
         requestAnimationFrame(animate);
     });
+}
+
+// --- 黑白闪烁动画（无过渡，先黑后白循环，清除墨水屏残影） ---
+function switchScreenFlicker(targetIndex) {
+    isTransitioning = true;
+
+    const overlay = document.getElementById('flicker-overlay');
+    const fromScreen = getScreenEl(SCREENS[currentScreenIndex].id);
+    const toScreen = getScreenEl(SCREENS[targetIndex].id);
+
+    const dur = settings.animConfig.flicker.duration;
+    const cycles = settings.animConfig.flicker.cycles;
+    // N次循环 = 2N个半周期，最后一帧停白 = 2N+1个阶段
+    const halfPeriod = dur / (2 * cycles + 1);
+
+    // 准备新屏幕
+    toScreen.style.display = 'block';
+    toScreen.style.visibility = 'hidden';
+
+    // 显示覆盖层（初始黑色）
+    overlay.style.display = 'block';
+    overlay.style.background = '#000';
+
+    // 隐藏老屏幕（新屏幕在覆盖层下方）
+    fromScreen.style.display = 'none';
+    fromScreen.classList.remove('active');
+
+    toScreen.style.visibility = 'visible';
+    toScreen.classList.add('active');
+
+    // 构建闪烁序列：黑→白→黑→白...→白（最后一帧白）
+    let delay = 0;
+    const steps = [];
+    for (let i = 0; i < 2 * cycles; i++) {
+        steps.push({ bg: i % 2 === 0 ? '#fff' : '#000', delay: delay });
+        delay += halfPeriod;
+    }
+    steps.push({ bg: '#fff', delay: delay }); // 最终白
+
+    steps.forEach(step => {
+        setTimeout(() => {
+            overlay.style.background = step.bg;
+        }, step.delay);
+    });
+
+    // 结束
+    setTimeout(() => {
+        overlay.style.display = 'none';
+        toScreen.style.clipPath = '';
+        toScreen.style.visibility = '';
+        currentScreenIndex = targetIndex;
+        isTransitioning = false;
+        updateControlUI();
+    }, dur);
 }
 
 // === 折线图 ===
@@ -523,18 +587,86 @@ function renderDefaultScreenSelect() {
     };
 }
 
-// 渲染动画时长
-function renderAnimDuration() {
-    const input = document.getElementById('anim-duration');
-    input.value = settings.animDuration;
-    input.onchange = () => {
-        const v = parseInt(input.value, 10);
-        if (v >= 100) {
-            settings.animDuration = v;
-            animDuration = v;
-            saveSettings();
-        }
+// 渲染动画类型选择
+function renderAnimType() {
+    const sel = document.getElementById('anim-type');
+    if (!sel) return;
+    sel.innerHTML = '';
+    const types = [
+        { value: 'stripe', label: '条纹' },
+        { value: 'flicker', label: '闪烁' },
+    ];
+    types.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.value;
+        opt.textContent = t.label;
+        if (t.value === settings.animType) opt.selected = true;
+        sel.appendChild(opt);
+    });
+    sel.onchange = () => {
+        settings.animType = sel.value;
+        saveSettings();
+        renderAnimTypeUI();
     };
+    renderAnimTypeUI();
+}
+
+// 根据动画类型显示/隐藏对应的设置控件
+function renderAnimTypeUI() {
+    const isStripe = settings.animType === 'stripe';
+    const stripeWrap = document.getElementById('anim-duration-wrap');
+    const flickerWrap = document.getElementById('anim-flicker-wrap');
+    if (stripeWrap) stripeWrap.style.display = isStripe ? '' : 'none';
+    if (flickerWrap) flickerWrap.style.display = isStripe ? 'none' : '';
+
+    if (isStripe) {
+        const input = document.getElementById('anim-duration');
+        const bwInput = document.getElementById('stripe-bar-width');
+        if (input) {
+            input.value = settings.animConfig.stripe.duration;
+            input.onchange = () => {
+                const v = parseInt(input.value, 10);
+                if (v >= 100) {
+                    settings.animConfig.stripe.duration = v;
+                    animDuration = v;
+                    saveSettings();
+                }
+            };
+        }
+        if (bwInput) {
+            bwInput.value = settings.animConfig.stripe.barWidth;
+            bwInput.onchange = () => {
+                const v = parseInt(bwInput.value, 10);
+                if (v >= 50) {
+                    settings.animConfig.stripe.barWidth = v;
+                    saveSettings();
+                }
+            };
+        }
+    } else {
+        const durInput = document.getElementById('flicker-duration');
+        const cycInput = document.getElementById('flicker-cycles');
+        if (durInput) {
+            durInput.value = settings.animConfig.flicker.duration;
+            durInput.onchange = () => {
+                const v = parseInt(durInput.value, 10);
+                if (v >= 100) {
+                    settings.animConfig.flicker.duration = v;
+                    saveSettings();
+                }
+            };
+        }
+        if (cycInput) {
+            cycInput.value = settings.animConfig.flicker.cycles;
+            cycInput.onchange = () => {
+                const v = parseInt(cycInput.value, 10);
+                if (v >= 1) {
+                    settings.animConfig.flicker.cycles = v;
+                    saveSettings();
+                }
+            };
+        }
+    }
 }
 
 // 渲染显示比例设置
@@ -607,7 +739,7 @@ function renderPeakRanges() {
 function updateControlUI() {
     renderScreenBtns();
     renderDefaultScreenSelect();
-    renderAnimDuration();
+    renderAnimType();
     renderDisplayRatio();
     renderPeakRanges();
     renderScheduleList();
@@ -792,8 +924,27 @@ async function loadSettings() {
         const raw = await window.__TAURI__.core.invoke('load_settings');
         if (raw) {
             const data = JSON.parse(raw);
+            // 兼容旧格式：animDuration → animConfig.stripe.duration
+            if (data.animDuration && !data.animConfig) {
+                data.animConfig = {
+                    stripe: { duration: data.animDuration, barWidth: 400 },
+                    flicker: { duration: 800, cycles: 4 },
+                };
+                delete data.animDuration;
+            }
+            if (!data.animType) data.animType = 'stripe';
+            if (!data.animConfig) {
+                data.animConfig = {
+                    stripe: { duration: 800, barWidth: 400 },
+                    flicker: { duration: 800, cycles: 4 },
+                };
+            }
+            // 补全可能缺失的字段
+            if (data.animConfig.stripe && !data.animConfig.stripe.barWidth) {
+                data.animConfig.stripe.barWidth = 400;
+            }
             settings = { ...settings, ...data };
-            animDuration = settings.animDuration || 800;
+            animDuration = settings.animConfig.stripe.duration;
         }
     } catch (e) {
         console.warn('加载设置失败:', e);
@@ -832,7 +983,7 @@ async function saveSettings() {
         currentScreenIndex = defaultIdx;
     }
 
-    animDuration = settings.animDuration || 800;
+    animDuration = settings.animConfig.stripe.duration;
     applyScale();
     updateControlUI();
     startScheduleChecker();

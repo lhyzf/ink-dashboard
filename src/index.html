@@ -128,8 +128,19 @@
                 <div class="control-section">
                     <div class="control-label">动画</div>
                     <div class="anim-setting">
-                        <input type="number" id="anim-duration" class="control-input" min="100" max="10000" step="1" value="800">
-                        <span class="input-unit">ms</span>
+                        <select id="anim-type" class="control-select"></select>
+                        <span id="anim-duration-wrap">
+                            <input type="number" id="anim-duration" class="control-input" min="100" max="10000" step="1" value="800">
+                            <span class="input-unit">ms</span>
+                            <input type="number" id="stripe-bar-width" class="control-input" min="50" max="1280" step="1" value="400">
+                            <span class="input-unit">px</span>
+                        </span>
+                        <span id="anim-flicker-wrap" style="display:none">
+                            <input type="number" id="flicker-duration" class="control-input" min="100" max="10000" step="1" value="800">
+                            <span class="input-unit">ms</span>
+                            <input type="number" id="flicker-cycles" class="control-input" min="1" max="20" step="1" value="4">
+                            <span class="input-unit">次</span>
+                        </span>
                     </div>
                 </div>
                 <div class="control-divider"></div>
@@ -152,6 +163,8 @@
             </div>
         </div>
     </div>
+    <!-- 黑白闪烁覆盖层（在 canvas 外，fixed 全屏） -->
+    <div id="flicker-overlay"></div>
     <script src="main.js"></script>
 </body>
 </html>
