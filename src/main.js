@@ -49,6 +49,9 @@ const pad2 = n => String(n).padStart(2, '0');
 // 默认峰时: 09:00-12:00, 14:00-18:00，可通过 settings.peakRanges 配置
 function isPeakTime() {
     const now = new Date();
+    // 周六、周日全天谷时
+    const day = now.getDay();
+    if (day === 0 || day === 6) return false;
     const mins = now.getHours() * 60 + now.getMinutes();
     const ranges = settings.peakRanges || [
         { start: '09:00', end: '12:00' },
