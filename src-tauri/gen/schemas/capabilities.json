@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"Default permissions for Ink Dashboard","local":true,"windows":["main"],"permissions":["core:default","core:event:default","core:event:allow-listen","core:event:allow-emit","core:event:allow-emit-to","core:window:allow-set-fullscreen","core:window:allow-is-fullscreen"]}}
