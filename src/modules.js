@@ -201,6 +201,19 @@ function renderAllSlots() {
     }
 }
 
+// Find all text-module elements for a given moduleId across all slots.
+// Returns elements in slot order; handles duplicates correctly.
+function findAllModuleEls(moduleId) {
+    var results = [];
+    for (var s = 0; s < 4; s++) {
+        var slotEl = (s === 0) ? document.getElementById('slot-scroll-0') : document.querySelector('[data-slot="' + s + '"]');
+        if (!slotEl) continue;
+        var els = slotEl.querySelectorAll('.text-module[data-module="' + moduleId + '"]');
+        for (var j = 0; j < els.length; j++) results.push(els[j]);
+    }
+    return results;
+}
+
 function reinitAllCharts() {
     document.querySelectorAll('.chart-module').forEach(function(el) {
         var moduleId = el.getAttribute('data-module');
@@ -423,30 +436,39 @@ function updateUI(info) {
     }
 
     // --- Disk (multi-disk support) ---
-    if (info.disk_list?.length) {
-        document.querySelectorAll('[data-module^="disk-text"]').forEach(function(el) {
-            var moduleId = el.getAttribute('data-module');
+    // Iterate by slot+index to handle duplicate modules correctly
+    for (var si = 0; si < 4; si++) {
+        var sMods = settings.panelSlots[si].modules;
+        var slotEl = (si === 0) ? document.getElementById('slot-scroll-0') : document.querySelector('[data-slot="' + si + '"]');
+        if (!slotEl) continue;
+        // Use all direct children (chart + text modules) for index alignment
+        var allEls = slotEl.children;
+        for (var mi = 0; mi < sMods.length; mi++) {
+            var moduleId = sMods[mi];
+            if (moduleId.split(':')[0] !== 'disk-text') continue;
+            var el = allEls[mi];
+            if (!el) continue;
             var diskName = moduleId.split(':')[1] || '';
-            var disk = info.disk_list.find(function(d) { return d.name === diskName; });
-            if (!disk) return;
-            var diskPct = disk.total > 0 ? (disk.used / disk.total * 100).toFixed(1) : '0';
-            var valEl = el.querySelector('[data-role="value"]');
-            if (valEl) valEl.textContent = fmtGB(disk.used) + ' / ' + fmtGB(disk.total) + ' GB';
-            var bar = el.querySelector('[data-role="bar"]');
-            if (bar) bar.style.width = diskPct + '%';
-            var infoEl = el.querySelector('[data-role="info"]');
-            if (infoEl) infoEl.textContent = disk.name + ' · ' + diskPct + '% used';
-        });
-    } else if (info.disk_total > 0) {
-        var diskPct = (info.disk_used / info.disk_total * 100).toFixed(1);
-        document.querySelectorAll('[data-module^="disk-text"]').forEach(function(el) {
-            var valEl = el.querySelector('[data-role="value"]');
-            if (valEl) valEl.textContent = fmtGB(info.disk_used) + ' / ' + fmtGB(info.disk_total) + ' GB';
-            var bar = el.querySelector('[data-role="bar"]');
-            if (bar) bar.style.width = diskPct + '%';
-            var infoEl = el.querySelector('[data-role="info"]');
-            if (infoEl) infoEl.textContent = info.disk_name + ' · ' + diskPct + '% used';
-        });
+            if (info.disk_list?.length) {
+                var disk = info.disk_list.find(function(d) { return d.name === diskName; });
+                if (!disk) continue;
+                var diskPct = disk.total > 0 ? (disk.used / disk.total * 100).toFixed(1) : '0';
+                var valEl = el.querySelector('[data-role="value"]');
+                if (valEl) valEl.textContent = fmtGB(disk.used) + ' / ' + fmtGB(disk.total) + ' GB';
+                var bar = el.querySelector('[data-role="bar"]');
+                if (bar) bar.style.width = diskPct + '%';
+                var infoEl = el.querySelector('[data-role="info"]');
+                if (infoEl) infoEl.textContent = disk.name + ' · ' + diskPct + '% used';
+            } else if (info.disk_total > 0) {
+                var diskPct = (info.disk_used / info.disk_total * 100).toFixed(1);
+                var valEl = el.querySelector('[data-role="value"]');
+                if (valEl) valEl.textContent = fmtGB(info.disk_used) + ' / ' + fmtGB(info.disk_total) + ' GB';
+                var bar = el.querySelector('[data-role="bar"]');
+                if (bar) bar.style.width = diskPct + '%';
+                var infoEl = el.querySelector('[data-role="info"]');
+                if (infoEl) infoEl.textContent = info.disk_name + ' · ' + diskPct + '% used';
+            }
+        }
     }
 
     // --- Network (per-interface) ---
