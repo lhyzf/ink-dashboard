@@ -219,9 +219,14 @@ function populateIfaceSelector(select) {
 
 function renderSlotControls() {
     for (var i = 0; i < 4; i++) {
-        var container = document.getElementById('slot-modules-' + i);
-        var flowContainer = document.getElementById('add-module-flow-' + i);
-        if (!container || !flowContainer) continue;
+        setupSlotControl(i);
+    }
+}
+
+function setupSlotControl(slotIdx) {
+        var container = document.getElementById('slot-modules-' + slotIdx);
+        var flowContainer = document.getElementById('add-module-flow-' + slotIdx);
+        if (!container || !flowContainer) return;
 
         // Current modules list
         container.innerHTML = '';
@@ -288,8 +293,6 @@ function renderSlotControls() {
         addBtn.textContent = '添加';
         flowContainer.appendChild(addBtn);
 
-        var slotIdx = i;
-
         // Populate item select based on mode
         function populateItems() {
             itemSelect.innerHTML = '';
@@ -352,7 +355,6 @@ function renderSlotControls() {
             addModuleToSlot(slotIdx, moduleId);
             populateItems();
         });
-    }
 }
 
 function updateControlUI() {
