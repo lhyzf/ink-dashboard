@@ -298,12 +298,18 @@ function setupSlotControl(slotIdx) {
                             clone.style.left = (ev.clientX - item.offsetWidth / 2) + 'px';
                             clone.style.top = (ev.clientY - 10) + 'px';
                         }
-                        // Highlight drop target
+                        // Highlight drop target (top/bottom half determines insert position)
                         var items = container.querySelectorAll('.slot-module-item');
-                        items.forEach(function(el) { el.style.borderTop = ''; });
+                        items.forEach(function(el) { el.style.borderTop = ''; el.style.borderBottom = ''; });
                         var target = document.elementFromPoint(ev.clientX, ev.clientY);
                         if (target && target.classList.contains('slot-module-item') && target !== item) {
-                            target.style.borderTop = '2px solid #888';
+                            var rect = target.getBoundingClientRect();
+                            var inTopHalf = ev.clientY < rect.top + rect.height / 2;
+                            if (inTopHalf) {
+                                target.style.borderTop = '2px solid #888';
+                            } else {
+                                target.style.borderBottom = '2px solid #888';
+                            }
                         }
                     }
 
@@ -316,7 +322,7 @@ function setupSlotControl(slotIdx) {
 
                         // Find drop target
                         var items = container.querySelectorAll('.slot-module-item');
-                        items.forEach(function(el) { el.style.borderTop = ''; });
+                        items.forEach(function(el) { el.style.borderTop = ''; el.style.borderBottom = ''; });
                         var target = document.elementFromPoint(ev.clientX, ev.clientY);
                         if (!target) return;
                         // Walk up to find .slot-module-item
@@ -326,13 +332,19 @@ function setupSlotControl(slotIdx) {
                         if (!target || target === item || !target.classList.contains('slot-module-item')) return;
 
                         // Find target index
-                        var toIdx = -1;
                         var allItems = Array.from(container.querySelectorAll('.slot-module-item'));
-                        toIdx = allItems.indexOf(target);
+                        var toIdx = allItems.indexOf(target);
                         if (toIdx < 0) return;
+
+                        // If pointer is in bottom half, insert AFTER target
+                        var rect = target.getBoundingClientRect();
+                        if (ev.clientY >= rect.top + rect.height / 2) {
+                            toIdx += 1;
+                        }
 
                         var mods = settings.panelSlots[slotIdx].modules;
                         var moved = mods.splice(origIdx, 1)[0];
+                        if (toIdx > origIdx) toIdx--; // adjust for removed element
                         mods.splice(toIdx, 0, moved);
                         saveSettings();
                         renderAllSlots();
