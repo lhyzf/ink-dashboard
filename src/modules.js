@@ -163,8 +163,9 @@ function renderSlot(slotIndex) {
         slotEl.classList.add('slot-text');
         slotEl.classList.remove('slot-chart');
 
-        config.modules.forEach(function(moduleId) {
+        config.modules.forEach(function(moduleId, idx) {
             var el = createTextModule(moduleId, slotIndex);
+            el.setAttribute('data-idx', idx);
             scrollEl.appendChild(el);
         });
         return;
@@ -176,12 +177,13 @@ function renderSlot(slotIndex) {
     slotEl.classList.toggle('slot-chart', hasChart);
     slotEl.classList.toggle('slot-text', !hasChart);
 
-    config.modules.forEach(function(moduleId) {
+    config.modules.forEach(function(moduleId, idx) {
         var def = MODULE_DEFS[moduleId.split(':')[0]];
         if (!def) return;
 
         if (def.type === 'chart') {
             var el = createChartModule(moduleId);
+            el.setAttribute('data-idx', idx);
             slotEl.appendChild(el);
             var cv = el.querySelector('[data-role="canvas"]');
             if (cv) {
@@ -189,6 +191,7 @@ function renderSlot(slotIndex) {
             }
         } else {
             var el = createTextModule(moduleId, slotIndex);
+            el.setAttribute('data-idx', idx);
             slotEl.appendChild(el);
         }
     });
@@ -441,12 +444,10 @@ function updateUI(info) {
         var sMods = settings.panelSlots[si].modules;
         var slotEl = (si === 0) ? document.getElementById('slot-scroll-0') : document.querySelector('[data-slot="' + si + '"]');
         if (!slotEl) continue;
-        // Use all direct children (chart + text modules) for index alignment
-        var allEls = slotEl.children;
         for (var mi = 0; mi < sMods.length; mi++) {
             var moduleId = sMods[mi];
             if (moduleId.split(':')[0] !== 'disk-text') continue;
-            var el = allEls[mi];
+            var el = slotEl.querySelector('[data-idx="' + mi + '"]');
             if (!el) continue;
             var diskName = moduleId.split(':')[1] || '';
             if (info.disk_list?.length) {
