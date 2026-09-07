@@ -30,6 +30,7 @@ pub struct SystemInfo {
     pub disk_total: u64,
     pub disk_used: u64,
     pub disk_name: String,
+    #[serde(default)]
     pub disk_list: Vec<DiskInfo>,
     pub network_list: Vec<NetInterface>,
     pub gpu_model: String,

@@ -435,7 +435,7 @@ function updateUI(info) {
         if (hist.dn.length > MAX_POINTS) hist.dn.shift();
 
         var chart = chartInstances[moduleId];
-        if (chart) drawNetChart(chart, hist.dn, hist.up);
+        if (chart) drawNetChart(chart, hist.up, hist.dn);
 
         // Speed display in title value
         var valEl = el.querySelector('[data-role="value"]');
