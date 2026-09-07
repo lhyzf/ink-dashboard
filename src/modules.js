@@ -330,6 +330,13 @@ function updateUI(info) {
         if (wasEmpty) renderSlotControls();
     }
 
+    // Pre-populate interface list for selectors
+    if (info.network_list?.length) {
+        var wasIfaceEmpty = ifaceList.length === 0;
+        ifaceList = info.network_list;
+        if (wasIfaceEmpty) renderSlotControls();
+    }
+
     // --- CPU ---
     if (info.cpu_usage?.length) {
         var avg = info.cpu_usage.reduce(function(a, b) { return a + b; }) / info.cpu_usage.length;
@@ -435,9 +442,7 @@ function updateUI(info) {
     }
 
     // --- Network (per-interface) ---
-    if (info.network_list?.length) {
-        ifaceList = info.network_list;
-    }
+    // ifaceList already populated above
 
     // Update per-interface net-chart modules
     document.querySelectorAll('[data-module^="net-chart:"]').forEach(function(el) {

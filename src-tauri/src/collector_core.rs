@@ -168,11 +168,13 @@ impl CollectorState {
         let mem_total = self.system.total_memory();
         let mem_used = self.system.used_memory();
 
-        // Build disk_list from all disks
+        // Build disk_list from all disks (deduplicated by name)
         let mut disk_list: Vec<DiskInfo> = Vec::new();
         for disk in self.disks.iter() {
+            let name = disk.name().to_str().unwrap_or("Unknown").to_string();
+            if disk_list.iter().any(|d| d.name == name) { continue; }
             disk_list.push(DiskInfo {
-                name: disk.name().to_str().unwrap_or("Unknown").to_string(),
+                name,
                 mount_point: disk.mount_point().to_str().unwrap_or("").to_string(),
                 total: disk.total_space(),
                 used: disk.total_space() - disk.available_space(),

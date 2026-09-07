@@ -310,7 +310,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 (ifaceList || []).forEach(function(ifc) {
                     var opt = document.createElement('option');
                     opt.value = ifc.name;
-                    opt.textContent = ifc.display;
+                    opt.textContent = ifc.display + ' (' + ifc.name + ')';
                     if (ifc.name === currentIface) opt.selected = true;
                     ifaceSel.appendChild(opt);
                 });
