@@ -175,7 +175,7 @@ function renderSlot(slotIndex) {
             slotEl.appendChild(el);
             var cv = el.querySelector('[data-role="canvas"]');
             if (cv) {
-                chartInstances[moduleId] = initChart(cv);
+                chartInstances[slotIndex + ':' + moduleId] = initChart(cv);
             }
         } else {
             var el = createTextModule(moduleId, slotIndex);
@@ -196,9 +196,23 @@ function reinitAllCharts() {
         var moduleId = el.getAttribute('data-module');
         var cv = el.querySelector('[data-role="canvas"]');
         if (cv) {
-            chartInstances[moduleId] = initChart(cv);
+            // Find which slot this chart belongs to
+            var slotEl = el.closest('.slot-box');
+            var slotIdx = slotEl ? parseInt(slotEl.getAttribute('data-slot'), 10) : 0;
+            chartInstances[slotIdx + ':' + moduleId] = initChart(cv);
         }
     });
+}
+
+// Find all chart instances matching a moduleId prefix (e.g. 'cpu-chart' matches '0:cpu-chart')
+function findCharts(moduleId) {
+    var results = [];
+    for (var key in chartInstances) {
+        if (key.split(':').slice(1).join(':') === moduleId) {
+            results.push(chartInstances[key]);
+        }
+    }
+    return results;
 }
 
 // === Slot settings ===
@@ -322,8 +336,8 @@ function updateUI(info) {
         document.querySelectorAll('[data-module="cpu-chart"]').forEach(function(el) {
             var valEl = el.querySelector('[data-role="value"]');
             if (valEl) valEl.textContent = avg.toFixed(1) + '%';
-            var chart = chartInstances['cpu-chart'];
-            if (chart) drawChart(chart, cpuHistory, '#888');
+            var chart = findCharts('cpu-chart');
+            chart.forEach(function(c) { drawChart(c, cpuHistory, '#888'); });
         });
 
         document.querySelectorAll('[data-module="cpu-text"]').forEach(function(el) {
@@ -347,8 +361,8 @@ function updateUI(info) {
     document.querySelectorAll('[data-module="gpu-chart"]').forEach(function(el) {
         var valEl = el.querySelector('[data-role="value"]');
         if (valEl) valEl.textContent = Math.round(gv) + '%';
-        var chart = chartInstances['gpu-chart'];
-        if (chart) drawChart(chart, gpuHistory, '#888');
+        var gpuCharts = findCharts('gpu-chart');
+        gpuCharts.forEach(function(c) { drawChart(c, gpuHistory, '#888'); });
     });
 
     document.querySelectorAll('[data-module="gpu-text"]').forEach(function(el) {
@@ -372,8 +386,8 @@ function updateUI(info) {
         document.querySelectorAll('[data-module="mem-chart"]').forEach(function(el) {
             var valEl = el.querySelector('[data-role="value"]');
             if (valEl) valEl.textContent = fmtGB(info.memory_used) + '/' + fmtGB(info.memory_total) + 'GB';
-            var chart = chartInstances['mem-chart'];
-            if (chart) drawChart(chart, memHistory, '#888');
+            var memCharts = findCharts('mem-chart');
+            memCharts.forEach(function(c) { drawChart(c, memHistory, '#888'); });
         });
         document.querySelectorAll('[data-module="mem-chart"] [data-role="info"]').forEach(function(el) {
             el.textContent = fmtGB(info.memory_free) + 'GB free';
@@ -436,7 +450,10 @@ function updateUI(info) {
         if (hist.up.length > MAX_POINTS) hist.up.shift();
         if (hist.dn.length > MAX_POINTS) hist.dn.shift();
 
-        var chart = chartInstances[moduleId];
+        var chart = null;
+        var slotEl = el.closest('.slot-box');
+        var slotIdx = slotEl ? slotEl.getAttribute('data-slot') : '';
+        if (slotIdx !== '') chart = chartInstances[slotIdx + ':' + moduleId];
         if (chart) drawNetChart(chart, hist.up, hist.dn);
 
         // Speed display in title value

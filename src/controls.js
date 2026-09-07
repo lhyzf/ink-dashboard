@@ -316,7 +316,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 });
                 ifaceSel.addEventListener('change', function() {
                     var mods = settings.panelSlots[slotIdx].modules;
-                    var newId = newItem + suffix + ':' + ifaceSel.value;
+                    var newId = item + suffix + ':' + ifaceSel.value;
                     if (isChart) {
                         settings.panelSlots[slotIdx].modules = [newId];
                     } else {
