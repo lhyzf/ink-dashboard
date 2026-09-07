@@ -172,6 +172,8 @@ html, body {
     font-size: 13px;
     margin-bottom: 4px;
     padding: 0 18px;
+    white-space: nowrap;
+    flex-wrap: nowrap;
 }
 .net-chart-speed .label {
     font-size: 11px;
@@ -718,6 +720,12 @@ html, body {
     border-radius: 3px;
     background: #fff;
     white-space: nowrap;
+}
+.slot-module-item[draggable="true"] {
+    cursor: grab;
+}
+.slot-module-item[draggable="true"]:active {
+    cursor: grabbing;
 }
 .slot-module-item .remove-btn {
     cursor: pointer;
