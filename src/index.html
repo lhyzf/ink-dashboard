@@ -22,7 +22,7 @@
                     </div>
                 </div>
                 
-                <div class="panel mem-disk-box">
+                <div class="panel slot-box slot-text" id="slot-0" data-slot="0">
                     <div class="source-row">
                         <span class="dot" id="source-dot"></span>
                         <div class="selector" id="source-selector">
@@ -30,46 +30,12 @@
                             <div class="popup popup-down" id="source-popup"></div>
                         </div>
                     </div>
-                    <div class="half">
-                        <div class="box-title">MEMORY</div>
-                        <div class="box-value" id="mem-v">-- / -- GB</div>
-                        <div class="bar-track"><div class="bar-fill" id="mem-b"></div></div>
-                        <div class="box-info" id="mem-i">--</div>
-                    </div>
-                    <div class="divider"></div>
-                    <div class="half">
-                        <div class="box-title">DISK</div>
-                        <div class="box-value" id="disk-v">-- / -- GB</div>
-                        <div class="bar-track"><div class="bar-fill" id="disk-b"></div></div>
-                        <div class="box-info" id="disk-n">--</div>
-                    </div>
+                    <!-- modules rendered by JS -->
                 </div>
                 
-                <div class="panel cpu-box">
-                    <div class="box-title">CPU</div>
-                    <div class="box-value" id="cpu-v">0%</div>
-                    <canvas class="chart-canvas" id="cpu-c"></canvas>
-                    <div class="box-info" id="cpu-i">--</div>
-                </div>
-                
-                <div class="panel gpu-box">
-                    <div class="box-title">GPU</div>
-                    <div class="box-value" id="gpu-v">--</div>
-                    <canvas class="chart-canvas" id="gpu-c"></canvas>
-                    <div class="box-info" id="gpu-i">--</div>
-                </div>
-                
-                <div class="panel net-box">
-                    <div class="box-title">NETWORK</div>
-                    <div class="net-speed">
-                        <div class="up"><span class="label">↑ UP</span><span id="net-up">0 KB/s</span></div>
-                        <div class="down"><span class="label">↓ DN</span><span id="net-dn">0 KB/s</span></div>
-                    </div>
-                    <div class="selector" id="net-iface">
-                        <span id="net-iface-name">--</span>
-                        <div class="popup" id="net-popup"></div>
-                    </div>
-                </div>
+                <div class="panel slot-box" id="slot-1" data-slot="1"></div>
+                <div class="panel slot-box" id="slot-2" data-slot="2"></div>
+                <div class="panel slot-box" id="slot-3" data-slot="3"></div>
 
                 <!-- 离线提示层 -->
                 <div id="offline-overlay">
@@ -110,6 +76,32 @@
                 <div class="control-section">
                     <div class="control-label">默认</div>
                     <select id="default-screen-select" class="control-select"></select>
+                </div>
+                <div class="control-divider"></div>
+                <div class="control-section">
+                    <div class="control-label">面板布局</div>
+                    <div class="layout-controls">
+                        <div class="layout-slot" data-slot="0">
+                            <span class="slot-label">槽1</span>
+                            <div class="slot-modules" id="slot-modules-0"></div>
+                            <div class="add-module-flow" id="add-module-flow-0"></div>
+                        </div>
+                        <div class="layout-slot" data-slot="1">
+                            <span class="slot-label">槽2</span>
+                            <div class="slot-modules" id="slot-modules-1"></div>
+                            <div class="add-module-flow" id="add-module-flow-1"></div>
+                        </div>
+                        <div class="layout-slot" data-slot="2">
+                            <span class="slot-label">槽3</span>
+                            <div class="slot-modules" id="slot-modules-2"></div>
+                            <div class="add-module-flow" id="add-module-flow-2"></div>
+                        </div>
+                        <div class="layout-slot" data-slot="3">
+                            <span class="slot-label">槽4</span>
+                            <div class="slot-modules" id="slot-modules-3"></div>
+                            <div class="add-module-flow" id="add-module-flow-3"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="control-divider"></div>
                 <div class="control-section">
@@ -167,6 +159,11 @@
     </div>
     <!-- 黑白闪烁覆盖层（在 canvas 外，fixed 全屏） -->
     <div id="flicker-overlay"></div>
+    <script src="settings.js"></script>
+    <script src="charts.js"></script>
+    <script src="screens.js"></script>
+    <script src="modules.js"></script>
+    <script src="controls.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

@@ -12,6 +12,14 @@ pub struct NetInterface {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
+pub struct DiskInfo {
+    pub name: String,
+    pub mount_point: String,
+    pub total: u64,
+    pub used: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
 pub struct SystemInfo {
     pub cpu_usage: Vec<f32>,
     pub cpu_model: String,
@@ -22,6 +30,7 @@ pub struct SystemInfo {
     pub disk_total: u64,
     pub disk_used: u64,
     pub disk_name: String,
+    pub disk_list: Vec<DiskInfo>,
     pub network_list: Vec<NetInterface>,
     pub gpu_model: String,
     pub gpu_usage: f32,
@@ -158,11 +167,21 @@ impl CollectorState {
         let mem_total = self.system.total_memory();
         let mem_used = self.system.used_memory();
 
-        let (disk_total, disk_used) = if let Some(disk) = self.disks.iter().next() {
-            (disk.total_space(), disk.total_space() - disk.available_space())
-        } else {
-            (0, 0)
-        };
+        // Build disk_list from all disks
+        let mut disk_list: Vec<DiskInfo> = Vec::new();
+        for disk in self.disks.iter() {
+            disk_list.push(DiskInfo {
+                name: disk.name().to_str().unwrap_or("Unknown").to_string(),
+                mount_point: disk.mount_point().to_str().unwrap_or("").to_string(),
+                total: disk.total_space(),
+                used: disk.total_space() - disk.available_space(),
+            });
+        }
+
+        // Keep backward compat fields from first disk
+        let first = self.disks.iter().next();
+        let disk_total = first.map(|d| d.total_space()).unwrap_or(0);
+        let disk_used = first.map(|d| d.total_space() - d.available_space()).unwrap_or(0);
 
         let mut net_list: Vec<NetInterface> = self.networks
             .iter()
@@ -189,6 +208,7 @@ impl CollectorState {
             disk_total,
             disk_used,
             disk_name: self.disk_name.clone(),
+            disk_list,
             network_list: net_list,
             gpu_model: self.gpu_model.clone(),
             gpu_usage: get_gpu_usage(),
