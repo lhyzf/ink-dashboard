@@ -230,7 +230,7 @@ function setupSlotControl(slotIdx) {
 
         // Current modules list
         container.innerHTML = '';
-        settings.panelSlots[i].modules.forEach(function(moduleId) {
+        settings.panelSlots[slotIdx].modules.forEach(function(moduleId) {
             var baseId = moduleId.split(':')[0];
             var def = MODULE_DEFS[baseId];
             var item = document.createElement('div');
@@ -245,7 +245,7 @@ function setupSlotControl(slotIdx) {
             removeBtn.textContent = '×';
             (function(slotIdx, modId) {
                 removeBtn.addEventListener('click', function() { removeModuleFromSlot(slotIdx, modId); });
-            })(i, moduleId);
+            })(slotIdx, moduleId);
             item.appendChild(removeBtn);
             container.appendChild(item);
         });
@@ -256,7 +256,7 @@ function setupSlotControl(slotIdx) {
         // Mode select: 图表/文字
         var modeSelect = document.createElement('select');
         modeSelect.className = 'slot-mode-select';
-        if (i !== 0) {
+        if (slotIdx !== 0) {
             var optChart = document.createElement('option');
             optChart.value = 'chart';
             optChart.textContent = '图表';
@@ -267,9 +267,9 @@ function setupSlotControl(slotIdx) {
         optText.textContent = '文字';
         modeSelect.appendChild(optText);
         // Default to current slot mode
-        var currentModules = settings.panelSlots[i].modules;
+        var currentModules = settings.panelSlots[slotIdx].modules;
         var hasChart = currentModules.length === 1 && currentModules[0].split(':')[0].endsWith('-chart');
-        if (hasChart && i !== 0) {
+        if (hasChart && slotIdx !== 0) {
             modeSelect.value = 'chart';
         } else {
             modeSelect.value = 'text';
