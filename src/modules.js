@@ -240,9 +240,7 @@ function addModuleToSlot(slotIdx, moduleId) {
         }
     } else {
         slot.modules = slot.modules.filter(function(m) { return !m.split(':')[0].endsWith('-chart'); });
-        if (!slot.modules.includes(moduleId)) {
-            slot.modules.push(moduleId);
-        }
+        slot.modules.push(moduleId);
     }
 
     saveSettings();
