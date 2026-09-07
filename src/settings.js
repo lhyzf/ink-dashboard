@@ -18,7 +18,7 @@ var settings = {
         { modules: ['mem-text', 'disk-text:Macintosh HD'] },
         { modules: ['cpu-chart'] },
         { modules: ['gpu-chart'] },
-        { modules: ['net-text'] },
+        { modules: [] },
     ],
 };
 
@@ -67,12 +67,18 @@ var dom = {
 };
 
 // === Popup 工具函数（BUG FIX 2: fixed positioning） ===
-function openPopup(popup, triggerEl) {
+function openPopup(popup, triggerEl, direction) {
     document.querySelectorAll('.popup.open').forEach(function(p) { p.classList.remove('open'); });
     var rect = triggerEl.getBoundingClientRect();
+    popup.style.position = 'fixed';
     popup.style.left = rect.left + 'px';
-    popup.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
-    popup.style.top = 'auto';
+    if (direction === 'down') {
+        popup.style.top = rect.bottom + 4 + 'px';
+        popup.style.bottom = 'auto';
+    } else {
+        popup.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
+        popup.style.top = 'auto';
+    }
     popup.classList.add('open');
 }
 
@@ -81,7 +87,6 @@ function convertOldModuleId(oldId) {
     var map = {
         'cpu-chart': 'cpu-chart',
         'gpu-chart': 'gpu-chart',
-        'net-chart': 'net-chart',
         'cpu-bar': 'cpu-text',
         'gpu-bar': 'gpu-text',
         'mem': 'mem-text',
@@ -127,7 +132,7 @@ async function loadSettings() {
                     { modules: ['mem-text', 'disk-text:Macintosh HD'] },
                     { modules: ['cpu-chart'] },
                     { modules: ['gpu-chart'] },
-                    { modules: ['net-text'] },
+                    { modules: [] },
                 ];
                 if (data.panelModes.cpu === 'bar') {
                     data.panelSlots[1] = { modules: ['cpu-text'] };
@@ -135,9 +140,7 @@ async function loadSettings() {
                 if (data.panelModes.gpu === 'bar') {
                     data.panelSlots[2] = { modules: ['gpu-text'] };
                 }
-                if (data.panelModes.net === 'chart') {
-                    data.panelSlots[3] = { modules: ['net-chart'] };
-                }
+                // Old net modules without interface are dropped; user must re-add
                 delete data.panelModes;
             }
 

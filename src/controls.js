@@ -201,12 +201,29 @@ function populateDiskSelector(select) {
     });
 }
 
+function populateIfaceSelector(select) {
+    select.innerHTML = '';
+    var opt0 = document.createElement('option');
+    opt0.value = '';
+    opt0.textContent = '网络接口';
+    select.appendChild(opt0);
+
+    var ifaces = ifaceList || [];
+    ifaces.forEach(function(iface) {
+        var opt = document.createElement('option');
+        opt.value = iface.name;
+        opt.textContent = iface.display + ' (' + iface.name + ')';
+        select.appendChild(opt);
+    });
+}
+
 function renderSlotControls() {
     for (var i = 0; i < 4; i++) {
         var container = document.getElementById('slot-modules-' + i);
         var flowContainer = document.getElementById('add-module-flow-' + i);
         if (!container || !flowContainer) continue;
 
+        // Current modules list
         container.innerHTML = '';
         settings.panelSlots[i].modules.forEach(function(moduleId) {
             var baseId = moduleId.split(':')[0];
@@ -228,66 +245,60 @@ function renderSlotControls() {
             container.appendChild(item);
         });
 
+        // Add module flow
         flowContainer.innerHTML = '';
 
-        var typeSelect = document.createElement('select');
-        var optType0 = document.createElement('option');
-        optType0.value = '';
-        optType0.textContent = '显示类型';
-        typeSelect.appendChild(optType0);
-
+        // Mode select: 图表/文字
+        var modeSelect = document.createElement('select');
+        modeSelect.className = 'slot-mode-select';
         if (i !== 0) {
             var optChart = document.createElement('option');
             optChart.value = 'chart';
             optChart.textContent = '图表';
-            typeSelect.appendChild(optChart);
+            modeSelect.appendChild(optChart);
         }
         var optText = document.createElement('option');
         optText.value = 'text';
         optText.textContent = '文字';
-        typeSelect.appendChild(optText);
-        flowContainer.appendChild(typeSelect);
+        modeSelect.appendChild(optText);
+        // Default to current slot mode
+        var currentModules = settings.panelSlots[i].modules;
+        var hasChart = currentModules.length === 1 && currentModules[0].split(':')[0].endsWith('-chart');
+        if (hasChart && i !== 0) {
+            modeSelect.value = 'chart';
+        } else {
+            modeSelect.value = 'text';
+        }
+        flowContainer.appendChild(modeSelect);
 
+        // Item select: CPU/GPU/MEMORY/DISK/NETWORK
         var itemSelect = document.createElement('select');
-        itemSelect.style.display = 'none';
-        var optItem0 = document.createElement('option');
-        optItem0.value = '';
-        optItem0.textContent = '监控项';
-        itemSelect.appendChild(optItem0);
+        itemSelect.className = 'slot-item-select';
         flowContainer.appendChild(itemSelect);
 
-        var diskSelect = document.createElement('select');
-        diskSelect.style.display = 'none';
-        var optDisk0 = document.createElement('option');
-        optDisk0.value = '';
-        optDisk0.textContent = '磁盘';
-        diskSelect.appendChild(optDisk0);
-        flowContainer.appendChild(diskSelect);
+        // Sub-select: disk name or network interface
+        var subSelect = document.createElement('select');
+        subSelect.className = 'slot-sub-select';
+        subSelect.style.display = 'none';
+        flowContainer.appendChild(subSelect);
 
+        // Add button
         var addBtn = document.createElement('button');
-        addBtn.textContent = '+ 添加';
-        addBtn.style.display = 'none';
+        addBtn.className = 'ctrl-btn slot-add-btn';
+        addBtn.textContent = '添加';
         flowContainer.appendChild(addBtn);
 
-        var slotIdx = i; // capture for closures
+        var slotIdx = i;
 
-        typeSelect.onchange = function() {
+        // Populate item select based on mode
+        function populateItems() {
             itemSelect.innerHTML = '';
             var opt0 = document.createElement('option');
             opt0.value = '';
             opt0.textContent = '监控项';
             itemSelect.appendChild(opt0);
 
-            diskSelect.style.display = 'none';
-            addBtn.style.display = 'none';
-
-            if (!typeSelect.value) {
-                itemSelect.style.display = 'none';
-                return;
-            }
-
-            itemSelect.style.display = '';
-            var items = typeSelect.value === 'chart' ? CHART_ITEMS : TEXT_ITEMS;
+            var items = modeSelect.value === 'chart' ? CHART_ITEMS : TEXT_ITEMS;
             var ITEM_LABELS = { cpu: 'CPU', gpu: 'GPU', mem: 'MEMORY', disk: 'DISK', net: 'NETWORK' };
             items.forEach(function(item) {
                 var opt = document.createElement('option');
@@ -295,51 +306,51 @@ function renderSlotControls() {
                 opt.textContent = ITEM_LABELS[item];
                 itemSelect.appendChild(opt);
             });
+            subSelect.style.display = 'none';
+        }
+        populateItems();
+
+        modeSelect.onchange = function() {
+            populateItems();
         };
 
         itemSelect.onchange = function() {
-            diskSelect.style.display = 'none';
-            addBtn.style.display = 'none';
-
+            subSelect.style.display = 'none';
             if (!itemSelect.value) return;
 
-            if (typeSelect.value === 'text' && itemSelect.value === 'disk') {
-                diskSelect.style.display = '';
-                populateDiskSelector(diskSelect);
-                addBtn.style.display = 'none';
-            } else {
-                addBtn.style.display = '';
+            if (itemSelect.value === 'disk' && modeSelect.value === 'text') {
+                subSelect.style.display = '';
+                populateDiskSelector(subSelect);
+            } else if (itemSelect.value === 'net') {
+                subSelect.style.display = '';
+                populateIfaceSelector(subSelect);
             }
         };
 
-        diskSelect.onchange = function() {
-            if (diskSelect.value) {
-                addBtn.style.display = '';
-            } else {
-                addBtn.style.display = 'none';
-            }
+        subSelect.onchange = function() {
+            // Nothing special needed
         };
 
         addBtn.addEventListener('click', function() {
-            var displayType = typeSelect.value;
+            var displayType = modeSelect.value;
             var item = itemSelect.value;
-            if (!displayType || !item) return;
+            if (!item) return;
 
             var moduleId;
             if (item === 'disk' && displayType === 'text') {
-                var diskName = diskSelect.value;
+                var diskName = subSelect.value;
                 if (!diskName) return;
                 moduleId = 'disk-text:' + diskName;
+            } else if (item === 'net') {
+                var ifaceName = subSelect.value;
+                if (!ifaceName) return;
+                moduleId = 'net-' + displayType + ':' + ifaceName;
             } else {
                 moduleId = item + '-' + displayType;
             }
 
             addModuleToSlot(slotIdx, moduleId);
-
-            typeSelect.value = '';
-            itemSelect.style.display = 'none';
-            diskSelect.style.display = 'none';
-            addBtn.style.display = 'none';
+            populateItems();
         });
     }
 }

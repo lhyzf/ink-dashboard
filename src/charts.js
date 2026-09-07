@@ -4,8 +4,6 @@ var MAX_POINTS = 60;
 var cpuHistory = [];
 var gpuHistory = [];
 var memHistory = [];
-var netUpHistory = [];
-var netDnHistory = [];
 
 var chartInstances = {};
 
@@ -82,12 +80,13 @@ function drawNetChart(chart, upData, dnData) {
 
     var step = (w - pl - pr) / (MAX_POINTS - 1);
 
-    if (upData.length >= 2) {
-        var sx = w - pl - pr - (upData.length - 1) * step;
+    // Download: solid line
+    if (dnData.length >= 2) {
+        var sx = w - pl - pr - (dnData.length - 1) * step;
         ctx.strokeStyle = '#888'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
         ctx.setLineDash([]);
         ctx.beginPath();
-        upData.forEach(function(v, i) {
+        dnData.forEach(function(v, i) {
             var x = sx + i * step;
             var y = pt + (h - pt - pb) * (1 - v / mx);
             i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
@@ -95,12 +94,13 @@ function drawNetChart(chart, upData, dnData) {
         ctx.stroke();
     }
 
-    if (dnData.length >= 2) {
-        var sx = w - pl - pr - (dnData.length - 1) * step;
+    // Upload: dashed line
+    if (upData.length >= 2) {
+        var sx = w - pl - pr - (upData.length - 1) * step;
         ctx.strokeStyle = '#aaa'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
-        dnData.forEach(function(v, i) {
+        upData.forEach(function(v, i) {
             var x = sx + i * step;
             var y = pt + (h - pt - pb) * (1 - v / mx);
             i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);

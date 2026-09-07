@@ -74,7 +74,7 @@ controlOverlay.addEventListener('click', function(e) {
             { modules: ['mem-text', 'disk-text:Macintosh HD'] },
             { modules: ['cpu-chart'] },
             { modules: ['gpu-chart'] },
-            { modules: ['net-text'] },
+            { modules: [] },
         ];
     }
     while (settings.panelSlots.length < 4) {

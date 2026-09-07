@@ -657,12 +657,14 @@ html, body {
 .layout-controls {
     display: flex;
     gap: 12px;
+    flex-wrap: wrap;
 }
 .layout-slot {
     display: flex;
     flex-direction: column;
     gap: 3px;
     min-width: 90px;
+    flex-shrink: 0;
 }
 .slot-label {
     font-size: 10px;
@@ -697,11 +699,13 @@ html, body {
     color: #e53935;
 }
 
-/* === Add module flow (display-type-first) === */
+/* === Add module flow (inline row) === */
 .add-module-flow {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
     gap: 3px;
+    flex-wrap: wrap;
 }
 .add-module-flow select,
 .add-module-flow button {
@@ -713,14 +717,14 @@ html, body {
     color: #333;
     cursor: pointer;
     outline: none;
-    width: 100%;
+}
+.add-module-flow select {
+    max-width: 90px;
 }
 .add-module-flow button {
     padding: 3px 10px;
     cursor: pointer;
     transition: all 0.15s;
     white-space: nowrap;
-    width: auto;
-    align-self: flex-start;
 }
 .add-module-flow button:hover { background: #f0f0f0; }

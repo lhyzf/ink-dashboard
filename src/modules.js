@@ -1,6 +1,5 @@
 // === 状态 ===
 var gpuModel = '--';
-var selectedIface = null;
 var ifaceList = [];
 var activeSourceId = '__local__';
 var activeSourceName = '本地';
@@ -13,54 +12,8 @@ function dotColor(ts) {
     return '#ff9800';
 }
 
-// === 网络接口 ===
-function getActiveName() {
-    if (selectedIface) return selectedIface;
-    if (ifaceList.length > 0) {
-        var en = ifaceList.find(function(i) { return i.name.startsWith('en'); });
-        return en ? en.name : ifaceList[0].name;
-    }
-    return '--';
-}
-
-function getActiveData() {
-    var name = getActiveName();
-    return ifaceList.find(function(i) { return i.name === name; }) || { upload: 0, download: 0 };
-}
-
-function updateNetDisplay() {
-    var iface = getActiveData();
-    var uvuu = fmtBytesUnit(iface.upload);
-    var dvdu = fmtBytesUnit(iface.download);
-    var active = ifaceList.find(function(i) { return i.name === getActiveName(); });
-    var displayName = active ? active.display + ' (' + active.name + ')' : getActiveName();
-
-    document.querySelectorAll('.net-speed-module').forEach(function(el) {
-        var upEl = el.querySelector('.ns-up');
-        var dnEl = el.querySelector('.ns-dn');
-        var ifaceEl = el.querySelector('.ns-iface-name');
-        if (upEl) upEl.textContent = uvuu[0] + ' ' + uvuu[1] + '/s';
-        if (dnEl) dnEl.textContent = dvdu[0] + ' ' + dvdu[1] + '/s';
-        if (ifaceEl) ifaceEl.textContent = displayName;
-    });
-}
-
-function renderIfacePopup(popup) {
-    popup.innerHTML = '';
-    var activeName = getActiveName();
-    ifaceList.forEach(function(iface) {
-        var div = document.createElement('div');
-        div.className = 'popup-item' + (iface.name === activeName ? ' active' : '');
-        div.textContent = iface.display + ' (' + iface.name + ')';
-        div.addEventListener('click', function(e) {
-            e.stopPropagation();
-            selectedIface = iface.name;
-            popup.classList.remove('open');
-            updateNetDisplay();
-        });
-        popup.appendChild(div);
-    });
-}
+// === Per-interface network history ===
+var netHistoryMap = {};
 
 document.addEventListener('click', function() {
     document.querySelectorAll('.popup').forEach(function(p) { p.classList.remove('open'); });
@@ -71,12 +24,12 @@ var MODULE_DEFS = {
     'cpu-chart':  { type: 'chart', title: 'CPU', item: 'cpu' },
     'gpu-chart':  { type: 'chart', title: 'GPU', item: 'gpu' },
     'mem-chart':  { type: 'chart', title: 'MEMORY', item: 'mem' },
-    'net-chart':  { type: 'chart', title: 'NETWORK', item: 'net' },
+    'net-chart':  { type: 'chart', title: 'NETWORK', item: 'net', needsIface: true },
     'cpu-text':   { type: 'text', title: 'CPU', item: 'cpu' },
     'gpu-text':   { type: 'text', title: 'GPU', item: 'gpu' },
     'mem-text':   { type: 'text', title: 'MEMORY', item: 'mem' },
     'disk-text':  { type: 'text', title: 'DISK', item: 'disk', needsDisk: true },
-    'net-text':   { type: 'text', title: 'NETWORK', item: 'net' },
+    'net-text':   { type: 'text', title: 'NETWORK', item: 'net', needsIface: true },
 };
 
 var CHART_ITEMS = ['cpu', 'gpu', 'mem', 'net'];
@@ -89,19 +42,15 @@ function createChartModule(moduleId) {
     wrapper.className = 'chart-module';
     wrapper.setAttribute('data-module', moduleId);
 
-    if (moduleId === 'net-chart') {
+    if (moduleId.split(':')[0] === 'net-chart') {
+        var ifaceName = moduleId.split(':')[1] || (ifaceList.length > 0 ? ifaceList[0].name : '');
+        if (!moduleId.includes(':') && ifaceName) {
+            wrapper.setAttribute('data-module', 'net-chart:' + ifaceName);
+        }
         wrapper.innerHTML =
             '<div class="box-title" style="padding:16px 18px 0">NETWORK <span class="box-value" data-role="value">--</span></div>' +
-            '<div class="net-chart-speed">' +
-                '<div class="up"><span class="label">↑ UP</span><span class="ns-up">0 KB/s</span></div>' +
-                '<div class="down"><span class="label">↓ DN</span><span class="ns-dn">0 KB/s</span></div>' +
-                '<div class="selector ns-iface" style="margin-top:0;margin-left:auto">' +
-                    '<span class="ns-iface-name">--</span>' +
-                    '<div class="popup" data-role="iface-popup"></div>' +
-                '</div>' +
-            '</div>' +
             '<canvas class="chart-canvas" data-role="canvas"></canvas>' +
-            '<div class="box-info" data-role="info" style="padding:0 18px 12px">--</div>';
+            '<div class="box-info" data-role="info" style="padding:0 18px 12px">' + (ifaceName || '--') + '</div>';
     } else {
         wrapper.innerHTML =
             '<div class="box-title" style="padding:16px 18px 0">' + def.title + ' <span class="box-value" data-role="value">--</span></div>' +
@@ -153,16 +102,14 @@ function createTextModule(moduleId, slotIdx) {
             '<div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>' +
             '<div class="box-info" data-role="info">--</div>';
     } else if (baseId === 'net-text') {
-        wrapper.classList.add('net-speed-module');
+        var ifaceName = moduleId.split(':')[1] || '--';
+        var ifaceInfo = ifaceList.find(function(i) { return i.name === ifaceName; });
+        var displayName = ifaceInfo ? ifaceInfo.display + ' (' + ifaceInfo.name + ')' : ifaceName;
         wrapper.innerHTML +=
-            '<div class="box-title">NETWORK</div>' +
+            '<div class="box-title">NETWORK <span class="box-value" data-role="iface-name">' + displayName + '</span></div>' +
             '<div class="net-speed-display">' +
                 '<div class="up"><span class="label">↑ UP</span><span class="ns-up">0 KB/s</span></div>' +
                 '<div class="down"><span class="label">↓ DN</span><span class="ns-dn">0 KB/s</span></div>' +
-            '</div>' +
-            '<div class="selector ns-iface">' +
-                '<span class="ns-iface-name">--</span>' +
-                '<div class="popup" data-role="iface-popup"></div>' +
             '</div>';
     }
 
@@ -173,10 +120,28 @@ function createCompactModule(moduleId, slotIdx) {
     return createTextModule(moduleId, slotIdx);
 }
 
+function resolveNetModuleId(moduleId) {
+    var baseId = moduleId.split(':')[0];
+    if ((baseId === 'net-chart' || baseId === 'net-text') && !moduleId.includes(':')) {
+        var defaultIface = ifaceList.length > 0 ? ifaceList[0].name : '';
+        if (defaultIface) return baseId + ':' + defaultIface;
+    }
+    return moduleId;
+}
+
 function renderSlot(slotIndex) {
     var config = settings.panelSlots[slotIndex];
     var slotEl = document.getElementById('slot-' + slotIndex);
     if (!slotEl) return;
+
+    // Fix net module IDs that lack interface suffix
+    var fixed = false;
+    config.modules = config.modules.map(function(m) {
+        var resolved = resolveNetModuleId(m);
+        if (resolved !== m) fixed = true;
+        return resolved;
+    });
+    if (fixed) saveSettings();
 
     if (slotIndex === 0) {
         var sourceRow = slotEl.querySelector('.source-row');
@@ -216,15 +181,6 @@ function renderSlot(slotIndex) {
         }
     });
 
-    // BUG FIX 2: use openPopup for fixed positioning (no clip by overflow)
-    slotEl.querySelectorAll('.ns-iface').forEach(function(sel) {
-        sel.addEventListener('click', function(e) {
-            e.stopPropagation();
-            var popup = sel.querySelector('[data-role="iface-popup"]');
-            renderIfacePopup(popup);
-            openPopup(popup, sel);
-        });
-    });
 }
 
 function renderAllSlots() {
@@ -326,10 +282,8 @@ async function switchSource(id, name) {
     cpuHistory.length = 0;
     gpuHistory.length = 0;
     memHistory.length = 0;
-    netUpHistory.length = 0;
-    netDnHistory.length = 0;
+    netHistoryMap = {};
     gpuModel = '--';
-    selectedIface = null;
     ifaceList = [];
 
     if (window.__TAURI__?.core) {
@@ -343,7 +297,7 @@ async function switchSource(id, name) {
 dom.sourceSelector.addEventListener('click', function(e) {
     e.stopPropagation();
     refreshSourceList();
-    openPopup(dom.sourcePopup, dom.sourceSelector);
+    openPopup(dom.sourcePopup, dom.sourceSelector, 'down');
 });
 
 // === 更新 UI ===
@@ -461,31 +415,53 @@ function updateUI(info) {
         });
     }
 
-    // --- Network ---
+    // --- Network (per-interface) ---
     if (info.network_list?.length) {
         ifaceList = info.network_list;
-        if (selectedIface && !ifaceList.find(function(i) { return i.name === selectedIface; })) {
-            selectedIface = null;
-        }
     }
-    updateNetDisplay();
 
-    var iface2 = getActiveData();
-    netUpHistory.push(iface2.upload || 0);
-    netDnHistory.push(iface2.download || 0);
-    if (netUpHistory.length > MAX_POINTS) netUpHistory.shift();
-    if (netDnHistory.length > MAX_POINTS) netDnHistory.shift();
+    // Update per-interface net-chart modules
+    document.querySelectorAll('[data-module^="net-chart:"]').forEach(function(el) {
+        var moduleId = el.getAttribute('data-module');
+        var ifaceName = moduleId.split(':')[1];
+        var iface = ifaceList.find(function(i) { return i.name === ifaceName; }) || { upload: 0, download: 0, display: ifaceName };
 
-    // BUG FIX 4: net-chart speed + interface name update
-    document.querySelectorAll('[data-module="net-chart"]').forEach(function(el) {
-        var chart = chartInstances['net-chart'];
-        if (chart) drawNetChart(chart, netUpHistory, netDnHistory);
-        var iface = getActiveData();
+        // Per-interface history
+        if (!netHistoryMap[ifaceName]) netHistoryMap[ifaceName] = { up: [], dn: [] };
+        var hist = netHistoryMap[ifaceName];
+        hist.up.push(iface.upload || 0);
+        hist.dn.push(iface.download || 0);
+        if (hist.up.length > MAX_POINTS) hist.up.shift();
+        if (hist.dn.length > MAX_POINTS) hist.dn.shift();
+
+        var chart = chartInstances[moduleId];
+        if (chart) drawNetChart(chart, hist.dn, hist.up);
+
+        // Speed display in title value
+        var valEl = el.querySelector('[data-role="value"]');
+        if (valEl) {
+            var dv = fmtBytesUnit(iface.download);
+            var uv = fmtBytesUnit(iface.upload);
+            valEl.textContent = '↓' + dv[0] + dv[1] + '/s ↑' + uv[0] + uv[1] + '/s';
+        }
+        // Info shows interface name
+        var infoEl = el.querySelector('[data-role="info"]');
+        if (infoEl) infoEl.textContent = iface.display + ' (' + iface.name + ')';
+    });
+
+    // Update per-interface net-text modules
+    document.querySelectorAll('[data-module^="net-text:"]').forEach(function(el) {
+        var moduleId = el.getAttribute('data-module');
+        var ifaceName = moduleId.split(':')[1];
+        var iface = ifaceList.find(function(i) { return i.name === ifaceName; }) || { upload: 0, download: 0, display: ifaceName };
+
         var upEl = el.querySelector('.ns-up');
         var dnEl = el.querySelector('.ns-dn');
-        var ifaceEl = el.querySelector('.ns-iface-name');
-        if (upEl) { var uv = fmtBytesUnit(iface.upload); upEl.textContent = uv[0]+' '+uv[1]+'/s'; }
-        if (dnEl) { var dv = fmtBytesUnit(iface.download); dnEl.textContent = dv[0]+' '+dv[1]+'/s'; }
-        if (ifaceEl) { var a = ifaceList.find(function(i) { return i.name === getActiveName(); }); ifaceEl.textContent = a ? a.display+' ('+a.name+')' : getActiveName(); }
+        if (upEl) { var uv = fmtBytesUnit(iface.upload); upEl.textContent = uv[0] + ' ' + uv[1] + '/s'; }
+        if (dnEl) { var dv = fmtBytesUnit(iface.download); dnEl.textContent = dv[0] + ' ' + dv[1] + '/s'; }
+
+        // Update interface name display
+        var ifaceEl = el.querySelector('[data-role="iface-name"]');
+        if (ifaceEl) ifaceEl.textContent = iface.display + ' (' + iface.name + ')';
     });
 }
