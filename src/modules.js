@@ -144,16 +144,16 @@ function renderSlot(slotIndex) {
     if (fixed) saveSettings();
 
     if (slotIndex === 0) {
-        var sourceRow = slotEl.querySelector('.source-row');
-        slotEl.innerHTML = '';
-        if (sourceRow) slotEl.appendChild(sourceRow);
+        var scrollEl = document.getElementById('slot-scroll-0');
+        if (!scrollEl) return;
+        scrollEl.innerHTML = '';
 
         slotEl.classList.add('slot-text');
         slotEl.classList.remove('slot-chart');
 
         config.modules.forEach(function(moduleId) {
             var el = createTextModule(moduleId, slotIndex);
-            slotEl.appendChild(el);
+            scrollEl.appendChild(el);
         });
         return;
     }

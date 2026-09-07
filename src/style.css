@@ -139,6 +139,18 @@ html, body {
     display: none;
 }
 
+/* Slot-0 scrollable area (below fixed source-row) */
+.slot-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.slot-scroll::-webkit-scrollbar { display: none; }
+
 /* === Chart module === */
 .chart-module {
     width: 100%;
@@ -671,6 +683,25 @@ html, body {
     font-weight: 600;
     color: #aaa;
     letter-spacing: 1px;
+}
+.slot-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.slot-mode-select {
+    font-size: 10px;
+    padding: 1px 4px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    background: #fff;
+    color: #333;
+    cursor: pointer;
+    outline: none;
+}
+.slot-mode-display {
+    font-size: 10px;
+    color: #888;
 }
 .slot-modules {
     display: flex;

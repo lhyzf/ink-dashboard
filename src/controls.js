@@ -228,6 +228,20 @@ function setupSlotControl(slotIdx) {
         var flowContainer = document.getElementById('add-module-flow-' + slotIdx);
         if (!container || !flowContainer) return;
 
+        // Get mode from HTML-defined select (slot-1/2/3) or fixed "text" (slot-0)
+        var modeSelect = document.getElementById('slot-mode-' + slotIdx);
+        function getMode() {
+            if (slotIdx === 0) return 'text';
+            return modeSelect ? modeSelect.value : 'text';
+        }
+
+        // Sync mode select to current slot state
+        if (modeSelect) {
+            var currentModules = settings.panelSlots[slotIdx].modules;
+            var hasChart = currentModules.length === 1 && currentModules[0].split(':')[0].endsWith('-chart');
+            modeSelect.value = hasChart ? 'chart' : 'text';
+        }
+
         // Current modules list
         container.innerHTML = '';
         settings.panelSlots[slotIdx].modules.forEach(function(moduleId) {
@@ -243,45 +257,22 @@ function setupSlotControl(slotIdx) {
             var removeBtn = document.createElement('span');
             removeBtn.className = 'remove-btn';
             removeBtn.textContent = '×';
-            (function(slotIdx, modId) {
-                removeBtn.addEventListener('click', function() { removeModuleFromSlot(slotIdx, modId); });
+            (function(sid, modId) {
+                removeBtn.addEventListener('click', function() { removeModuleFromSlot(sid, modId); });
             })(slotIdx, moduleId);
             item.appendChild(removeBtn);
             container.appendChild(item);
         });
 
-        // Add module flow
+        // Add module flow (no mode select — it's in the header)
         flowContainer.innerHTML = '';
 
-        // Mode select: 图表/文字
-        var modeSelect = document.createElement('select');
-        modeSelect.className = 'slot-mode-select';
-        if (slotIdx !== 0) {
-            var optChart = document.createElement('option');
-            optChart.value = 'chart';
-            optChart.textContent = '图表';
-            modeSelect.appendChild(optChart);
-        }
-        var optText = document.createElement('option');
-        optText.value = 'text';
-        optText.textContent = '文字';
-        modeSelect.appendChild(optText);
-        // Default to current slot mode
-        var currentModules = settings.panelSlots[slotIdx].modules;
-        var hasChart = currentModules.length === 1 && currentModules[0].split(':')[0].endsWith('-chart');
-        if (hasChart && slotIdx !== 0) {
-            modeSelect.value = 'chart';
-        } else {
-            modeSelect.value = 'text';
-        }
-        flowContainer.appendChild(modeSelect);
-
-        // Item select: CPU/GPU/MEMORY/DISK/NETWORK
+        // Item select
         var itemSelect = document.createElement('select');
         itemSelect.className = 'slot-item-select';
         flowContainer.appendChild(itemSelect);
 
-        // Sub-select: disk name or network interface
+        // Sub-select (disk/iface)
         var subSelect = document.createElement('select');
         subSelect.className = 'slot-sub-select';
         subSelect.style.display = 'none';
@@ -293,7 +284,8 @@ function setupSlotControl(slotIdx) {
         addBtn.textContent = '添加';
         flowContainer.appendChild(addBtn);
 
-        // Populate item select based on mode
+        // Populate items based on current mode
+        var ITEM_LABELS = { cpu: 'CPU', gpu: 'GPU', mem: 'MEMORY', disk: 'DISK', net: 'NETWORK' };
         function populateItems() {
             itemSelect.innerHTML = '';
             var opt0 = document.createElement('option');
@@ -301,27 +293,26 @@ function setupSlotControl(slotIdx) {
             opt0.textContent = '监控项';
             itemSelect.appendChild(opt0);
 
-            var items = modeSelect.value === 'chart' ? CHART_ITEMS : TEXT_ITEMS;
-            var ITEM_LABELS = { cpu: 'CPU', gpu: 'GPU', mem: 'MEMORY', disk: 'DISK', net: 'NETWORK' };
-            items.forEach(function(item) {
+            var items = getMode() === 'chart' ? CHART_ITEMS : TEXT_ITEMS;
+            items.forEach(function(it) {
                 var opt = document.createElement('option');
-                opt.value = item;
-                opt.textContent = ITEM_LABELS[item];
+                opt.value = it;
+                opt.textContent = ITEM_LABELS[it];
                 itemSelect.appendChild(opt);
             });
             subSelect.style.display = 'none';
         }
         populateItems();
 
-        modeSelect.onchange = function() {
-            populateItems();
-        };
+        // When mode changes, repopulate items
+        if (modeSelect) {
+            modeSelect.addEventListener('change', function() { populateItems(); });
+        }
 
         itemSelect.onchange = function() {
             subSelect.style.display = 'none';
             if (!itemSelect.value) return;
-
-            if (itemSelect.value === 'disk' && modeSelect.value === 'text') {
+            if (itemSelect.value === 'disk' && getMode() === 'text') {
                 subSelect.style.display = '';
                 populateDiskSelector(subSelect);
             } else if (itemSelect.value === 'net') {
@@ -330,26 +321,22 @@ function setupSlotControl(slotIdx) {
             }
         };
 
-        subSelect.onchange = function() {
-            // Nothing special needed
-        };
-
         addBtn.addEventListener('click', function() {
-            var displayType = modeSelect.value;
-            var item = itemSelect.value;
-            if (!item) return;
+            var displayType = getMode();
+            var it = itemSelect.value;
+            if (!it) return;
 
             var moduleId;
-            if (item === 'disk' && displayType === 'text') {
+            if (it === 'disk' && displayType === 'text') {
                 var diskName = subSelect.value;
                 if (!diskName) return;
                 moduleId = 'disk-text:' + diskName;
-            } else if (item === 'net') {
+            } else if (it === 'net') {
                 var ifaceName = subSelect.value;
                 if (!ifaceName) return;
                 moduleId = 'net-' + displayType + ':' + ifaceName;
             } else {
-                moduleId = item + '-' + displayType;
+                moduleId = it + '-' + displayType;
             }
 
             addModuleToSlot(slotIdx, moduleId);
