@@ -223,7 +223,7 @@ function renderSlotControls() {
     }
 }
 
-function setupSlotControl(slotIdx) {
+function setupSlotControl(slotIdx, _modeChanging) {
         var container = document.getElementById('slot-modules-' + slotIdx);
         var flowContainer = document.getElementById('add-module-flow-' + slotIdx);
         if (!container || !flowContainer) return;
@@ -235,52 +235,126 @@ function setupSlotControl(slotIdx) {
             return modeSelect ? modeSelect.value : 'text';
         }
 
-        // Sync mode select to current slot state
-        if (modeSelect) {
+        // Sync mode select to current slot state (only on initial render, not mode change)
+        if (modeSelect && !_modeChanging) {
             var currentModules = settings.panelSlots[slotIdx].modules;
             var hasChart = currentModules.length === 1 && currentModules[0].split(':')[0].endsWith('-chart');
             modeSelect.value = hasChart ? 'chart' : 'text';
-            // Mode change: clear slot and rebuild
-            modeSelect.onchange = function() {
+        }
+        // Mode change handler
+        if (modeSelect && !modeSelect._bound) {
+            modeSelect._bound = true;
+            modeSelect.addEventListener('change', function() {
                 settings.panelSlots[slotIdx].modules = [];
                 saveSettings();
-                setupSlotControl(slotIdx);
+                setupSlotControl(slotIdx, true);
                 renderAllSlots();
-            };
+            });
         }
 
-        // Current modules list
+        // Current modules list + inline item selectors
         container.innerHTML = '';
-        var isTextMode = getMode() === 'text';
-        settings.panelSlots[slotIdx].modules.forEach(function(moduleId, modIdx) {
+        var isChart = getMode() === 'chart';
+        var ITEM_LABELS = { cpu: 'CPU', gpu: 'GPU', mem: 'MEMORY', disk: 'DISK', net: 'NETWORK' };
+        var ITEMS = isChart ? CHART_ITEMS : TEXT_ITEMS;
+        var suffix = isChart ? '-chart' : '-text';
+
+        function buildModuleSelect(moduleId, modIdx) {
             var baseId = moduleId.split(':')[0];
-            var def = MODULE_DEFS[baseId];
-            var item = document.createElement('div');
-            item.className = 'slot-module-item';
+            var item = baseId.replace(suffix, ''); // 'cpu-chart' → 'cpu'
 
-            // Text label (flex:1 pushes remove btn to right)
-            var label = document.createElement('span');
-            label.className = 'slot-module-label';
-            label.textContent = def ? def.title : moduleId;
-            if (moduleId.includes(':')) {
-                label.textContent += ':' + moduleId.split(':')[1];
+            var sel = document.createElement('select');
+            sel.className = 'slot-module-select';
+
+            ITEMS.forEach(function(it) {
+                var opt = document.createElement('option');
+                opt.value = it;
+                opt.textContent = ITEM_LABELS[it];
+                if (it === item) opt.selected = true;
+                sel.appendChild(opt);
+            });
+
+            sel.addEventListener('change', function() {
+                var newItem = sel.value;
+                var newId = newItem + suffix;
+                // For net, need interface — use first available or existing
+                if (newItem === 'net') {
+                    var existing = moduleId.split(':')[1] || (ifaceList.length > 0 ? ifaceList[0].name : '');
+                    if (!existing) { sel.value = item; return; }
+                    newId = 'net-' + suffix.replace('-','') + ':' + existing;
+                    // Wait, suffix is '-chart' or '-text', so 'net' + '-chart' = 'net-chart'
+                    newId = newItem + suffix + ':' + existing;
+                }
+                var mods = settings.panelSlots[slotIdx].modules;
+                if (isChart) {
+                    mods = [newId];
+                    settings.panelSlots[slotIdx].modules = mods;
+                } else {
+                    mods[modIdx] = newId;
+                }
+                saveSettings();
+                renderAllSlots();
+                setupSlotControl(slotIdx, true);
+            });
+
+            // For net modules, show sub-select for interface
+            if (item === 'net') {
+                var ifaceSel = document.createElement('select');
+                ifaceSel.className = 'slot-module-sub';
+                var currentIface = moduleId.split(':')[1] || '';
+                (ifaceList || []).forEach(function(ifc) {
+                    var opt = document.createElement('option');
+                    opt.value = ifc.name;
+                    opt.textContent = ifc.display;
+                    if (ifc.name === currentIface) opt.selected = true;
+                    ifaceSel.appendChild(opt);
+                });
+                ifaceSel.addEventListener('change', function() {
+                    var mods = settings.panelSlots[slotIdx].modules;
+                    var newId = 'net' + suffix + ':' + ifaceSel.value;
+                    if (isChart) {
+                        settings.panelSlots[slotIdx].modules = [newId];
+                    } else {
+                        mods[modIdx] = newId;
+                    }
+                    saveSettings();
+                    renderAllSlots();
+                    setupSlotControl(slotIdx, true);
+                });
+                var wrap = document.createElement('div');
+                wrap.className = 'slot-module-item';
+                wrap.appendChild(sel);
+                wrap.appendChild(ifaceSel);
+                if (!isChart) {
+                    wrap.appendChild(buildRemoveBtn(slotIdx, moduleId));
+                }
+                return wrap;
             }
-            item.appendChild(label);
 
-            // Remove button (fixed right)
-            var removeBtn = document.createElement('span');
-            removeBtn.className = 'remove-btn';
-            removeBtn.textContent = '×';
-            (function(sid, modId) {
-                removeBtn.addEventListener('click', function() { removeModuleFromSlot(sid, modId); });
-            })(slotIdx, moduleId);
-            item.appendChild(removeBtn);
+            var wrap = document.createElement('div');
+            wrap.className = 'slot-module-item';
+            wrap.appendChild(sel);
+            if (!isChart) {
+                wrap.appendChild(buildRemoveBtn(slotIdx, moduleId));
+            }
+            return wrap;
+        }
 
-            // Drag support for text mode (pointer events for reliability)
-            if (isTextMode) {
-                item.style.cursor = 'grab';
-                item.addEventListener('pointerdown', function(e) {
-                    if (e.target.classList.contains('remove-btn')) return;
+        function buildRemoveBtn(sid, modId) {
+            var btn = document.createElement('span');
+            btn.className = 'remove-btn';
+            btn.textContent = '×';
+            btn.addEventListener('click', function() { removeModuleFromSlot(sid, modId); });
+            return btn;
+        }
+
+        settings.panelSlots[slotIdx].modules.forEach(function(moduleId, modIdx) {
+            var el = buildModuleSelect(moduleId, modIdx);
+            // Drag support for text mode
+            if (!isChart) {
+                el.style.cursor = 'grab';
+                el.addEventListener('pointerdown', function(e) {
+                    if (e.target.tagName === 'SELECT') return;
                     e.preventDefault();
                     var startY = e.clientY;
                     var dragged = false;
@@ -292,27 +366,25 @@ function setupSlotControl(slotIdx) {
                         if (!dragged && Math.abs(dy) < 5) return;
                         if (!dragged) {
                             dragged = true;
-                            item.style.opacity = '0.3';
-                            clone = item.cloneNode(true);
+                            el.style.opacity = '0.3';
+                            clone = el.cloneNode(true);
                             clone.style.position = 'fixed';
-                            clone.style.width = item.offsetWidth + 'px';
+                            clone.style.width = el.offsetWidth + 'px';
                             clone.style.opacity = '0.8';
                             clone.style.pointerEvents = 'none';
                             clone.style.zIndex = '10000';
                             document.body.appendChild(clone);
                         }
                         if (clone) {
-                            clone.style.left = (ev.clientX - item.offsetWidth / 2) + 'px';
+                            clone.style.left = (ev.clientX - el.offsetWidth / 2) + 'px';
                             clone.style.top = (ev.clientY - 10) + 'px';
                         }
-                        // Highlight drop target (top/bottom half determines insert position)
                         var items = container.querySelectorAll('.slot-module-item');
-                        items.forEach(function(el) { el.style.borderTop = ''; el.style.borderBottom = ''; });
+                        items.forEach(function(el2) { el2.style.borderTop = ''; el2.style.borderBottom = ''; });
                         var target = document.elementFromPoint(ev.clientX, ev.clientY);
-                        if (target && target.classList.contains('slot-module-item') && target !== item) {
+                        if (target && target.classList.contains('slot-module-item') && target !== el) {
                             var rect = target.getBoundingClientRect();
-                            var inTopHalf = ev.clientY < rect.top + rect.height / 2;
-                            if (inTopHalf) {
+                            if (ev.clientY < rect.top + rect.height / 2) {
                                 target.style.borderTop = '2px solid #888';
                             } else {
                                 target.style.borderBottom = '2px solid #888';
@@ -324,190 +396,63 @@ function setupSlotControl(slotIdx) {
                         document.removeEventListener('pointermove', onMove);
                         document.removeEventListener('pointerup', onUp);
                         if (clone) { document.body.removeChild(clone); }
-                        item.style.opacity = '';
+                        el.style.opacity = '';
                         if (!dragged) return;
-
-                        // Find drop target
                         var items = container.querySelectorAll('.slot-module-item');
-                        items.forEach(function(el) { el.style.borderTop = ''; el.style.borderBottom = ''; });
+                        items.forEach(function(el2) { el2.style.borderTop = ''; el2.style.borderBottom = ''; });
                         var target = document.elementFromPoint(ev.clientX, ev.clientY);
                         if (!target) return;
-                        // Walk up to find .slot-module-item
                         while (target && !target.classList.contains('slot-module-item') && target !== container) {
                             target = target.parentElement;
                         }
-                        if (!target || target === item || !target.classList.contains('slot-module-item')) return;
-
-                        // Find target index
+                        if (!target || target === el || !target.classList.contains('slot-module-item')) return;
                         var allItems = Array.from(container.querySelectorAll('.slot-module-item'));
                         var toIdx = allItems.indexOf(target);
                         if (toIdx < 0) return;
-
-                        // If pointer is in bottom half, insert AFTER target
                         var rect = target.getBoundingClientRect();
-                        if (ev.clientY >= rect.top + rect.height / 2) {
-                            toIdx += 1;
-                        }
-
+                        if (ev.clientY >= rect.top + rect.height / 2) toIdx += 1;
                         var mods = settings.panelSlots[slotIdx].modules;
                         var moved = mods.splice(origIdx, 1)[0];
-                        if (toIdx > origIdx) toIdx--; // adjust for removed element
+                        if (toIdx > origIdx) toIdx--;
                         mods.splice(toIdx, 0, moved);
                         saveSettings();
                         renderAllSlots();
-                        renderSlotControls();
+                        setupSlotControl(slotIdx, true);
                     }
-
                     document.addEventListener('pointermove', onMove);
                     document.addEventListener('pointerup', onUp);
                 });
             }
-
-            container.appendChild(item);
+            container.appendChild(el);
         });
 
-        // Add module flow (no mode select — it's in the header)
+        // Add button for text mode
         flowContainer.innerHTML = '';
-
-        var ITEM_LABELS = { cpu: 'CPU', gpu: 'GPU', mem: 'MEMORY', disk: 'DISK', net: 'NETWORK' };
-        var isChart = getMode() === 'chart';
-
-        if (isChart) {
-            // Chart mode: item select directly applies, no button needed
-            var itemSelect = document.createElement('select');
-            itemSelect.className = 'slot-item-select';
-            flowContainer.appendChild(itemSelect);
-
-            var subSelect = document.createElement('select');
-            subSelect.className = 'slot-sub-select';
-            subSelect.style.display = 'none';
-            flowContainer.appendChild(subSelect);
-
-            // Default to current chart item
-            var currentModule = settings.panelSlots[slotIdx].modules[0] || '';
-            var currentItem = currentModule.split('-')[0]; // 'cpu-chart' → 'cpu'
-
-            CHART_ITEMS.forEach(function(it) {
-                var opt = document.createElement('option');
-                opt.value = it;
-                opt.textContent = ITEM_LABELS[it];
-                if (it === currentItem) opt.selected = true;
-                itemSelect.appendChild(opt);
-            });
-
-            function applyChart() {
-                var it = itemSelect.value;
-                if (!it) return;
-                if (it === 'net') {
-                    var ifaceName = subSelect.value;
-                    if (!ifaceName) return;
-                    addModuleToSlot(slotIdx, 'net-chart:' + ifaceName);
-                } else {
-                    addModuleToSlot(slotIdx, it + '-chart');
-                }
-            }
-
-            itemSelect.onchange = function() {
-                subSelect.style.display = 'none';
-                if (itemSelect.value === 'net') {
-                    subSelect.style.display = '';
-                    populateIfaceSelector(subSelect);
-                } else {
-                    applyChart();
-                }
-            };
-            subSelect.onchange = function() { applyChart(); };
-
-            // Show sub-select if net is already selected
-            if (currentItem === 'net') {
-                subSelect.style.display = '';
-                populateIfaceSelector(subSelect);
-            }
-
-        } else {
-            // Text mode: item select + add button
-            var itemSelect = document.createElement('select');
-            itemSelect.className = 'slot-item-select';
-            flowContainer.appendChild(itemSelect);
-
-            var subSelect = document.createElement('select');
-            subSelect.className = 'slot-sub-select';
-            subSelect.style.display = 'none';
-            flowContainer.appendChild(subSelect);
-
+        if (!isChart) {
             var addBtn = document.createElement('button');
             addBtn.className = 'ctrl-btn slot-add-btn';
-            addBtn.textContent = '添加';
+            addBtn.textContent = '+';
             flowContainer.appendChild(addBtn);
 
-            function getExistingItems() {
-                return settings.panelSlots[slotIdx].modules.map(function(m) {
-                    return m.split(':')[0]; // 'disk-text:Mac' → 'disk-text'
-                });
-            }
-
-            function populateTextItems() {
-                itemSelect.innerHTML = '';
-                var existing = getExistingItems();
-                var firstAvailable = null;
-                TEXT_ITEMS.forEach(function(it) {
-                    var moduleId = it + '-text';
-                    var alreadyHas = existing.indexOf(moduleId) >= 0;
-                    var opt = document.createElement('option');
-                    opt.value = it;
-                    opt.textContent = ITEM_LABELS[it];
-                    if (alreadyHas) {
-                        opt.style.color = '#ccc';
-                    }
-                    if (!firstAvailable && !alreadyHas) {
-                        firstAvailable = it;
-                        opt.selected = true;
-                    }
-                    itemSelect.appendChild(opt);
-                });
-                if (!firstAvailable && TEXT_ITEMS.length > 0) {
-                    itemSelect.selectedIndex = 0;
-                }
-                subSelect.style.display = 'none';
-                // Trigger sub-select if first available is disk/net
-                if (firstAvailable === 'disk') {
-                    subSelect.style.display = '';
-                    populateDiskSelector(subSelect);
-                } else if (firstAvailable === 'net') {
-                    subSelect.style.display = '';
-                    populateIfaceSelector(subSelect);
-                }
-            }
-            populateTextItems();
-
-            itemSelect.onchange = function() {
-                subSelect.style.display = 'none';
-                if (itemSelect.value === 'disk') {
-                    subSelect.style.display = '';
-                    populateDiskSelector(subSelect);
-                } else if (itemSelect.value === 'net') {
-                    subSelect.style.display = '';
-                    populateIfaceSelector(subSelect);
-                }
-            };
-
             addBtn.addEventListener('click', function() {
-                var it = itemSelect.value;
-                if (!it) return;
-                var moduleId;
-                if (it === 'disk') {
-                    var diskName = subSelect.value;
-                    if (!diskName) return;
-                    moduleId = 'disk-text:' + diskName;
-                } else if (it === 'net') {
-                    var ifaceName = subSelect.value;
-                    if (!ifaceName) return;
-                    moduleId = 'net-text:' + ifaceName;
-                } else {
-                    moduleId = it + '-text';
+                var existing = settings.panelSlots[slotIdx].modules.map(function(m) { return m.split(':')[0]; });
+                var newItem = null;
+                TEXT_ITEMS.forEach(function(it) {
+                    if (!newItem && existing.indexOf(it + '-text') < 0) newItem = it;
+                });
+                if (!newItem) return;
+                var moduleId = newItem + '-text';
+                if (newItem === 'net') {
+                    var iface = ifaceList.length > 0 ? ifaceList[0].name : '';
+                    if (!iface) return;
+                    moduleId = 'net-text:' + iface;
+                } else if (newItem === 'disk') {
+                    var disk = cachedDiskList.length > 0 ? cachedDiskList[0].name : '';
+                    if (!disk) return;
+                    moduleId = 'disk-text:' + disk;
                 }
                 addModuleToSlot(slotIdx, moduleId);
-                populateTextItems();
+                setupSlotControl(slotIdx, true);
             });
         }
 }

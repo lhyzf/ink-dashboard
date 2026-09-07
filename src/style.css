@@ -731,6 +731,28 @@ html, body {
     text-overflow: ellipsis;
     min-width: 0;
 }
+.slot-module-select {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 4px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    background: #fff;
+    color: #333;
+    cursor: pointer;
+    outline: none;
+}
+.slot-module-sub {
+    font-size: 10px;
+    padding: 1px 3px;
+    border: 1px solid #e0e0e0;
+    border-radius: 3px;
+    background: transparent;
+    color: #666;
+    cursor: pointer;
+    outline: none;
+    max-width: 80px;
+}
 .slot-module-item .remove-btn {
     cursor: pointer;
     color: #bbb;
