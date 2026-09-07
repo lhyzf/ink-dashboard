@@ -62,7 +62,6 @@ function createChartModule(moduleId) {
 }
 
 function createTextModule(moduleId, slotIdx) {
-    var def = MODULE_DEFS[moduleId];
     var baseId = moduleId.split(':')[0];
     var wrapper = document.createElement('div');
     wrapper.className = 'text-module';
@@ -77,27 +76,28 @@ function createTextModule(moduleId, slotIdx) {
     });
     wrapper.appendChild(removeBtn);
 
+    var html = '';
     if (baseId === 'cpu-text') {
-        wrapper.innerHTML +=
+        html =
             '<div class="box-title">CPU</div>' +
             '<div class="box-value" data-role="value">0%</div>' +
             '<div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>' +
             '<div class="box-info" data-role="info">--</div>';
     } else if (baseId === 'gpu-text') {
-        wrapper.innerHTML +=
+        html =
             '<div class="box-title">GPU</div>' +
             '<div class="box-value" data-role="value">--</div>' +
             '<div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>' +
             '<div class="box-info" data-role="info">--</div>';
     } else if (baseId === 'mem-text') {
-        wrapper.innerHTML +=
+        html =
             '<div class="box-title">MEMORY</div>' +
             '<div class="box-value" data-role="value">-- / -- GB</div>' +
             '<div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>' +
             '<div class="box-info" data-role="info">--</div>';
     } else if (baseId === 'disk-text') {
         var diskName = moduleId.split(':')[1] || '';
-        wrapper.innerHTML +=
+        html =
             '<div class="box-title">DISK</div>' +
             '<div class="box-value" data-role="value">-- / -- GB</div>' +
             '<div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>' +
@@ -106,7 +106,7 @@ function createTextModule(moduleId, slotIdx) {
         var ifaceName = moduleId.split(':')[1] || '--';
         var ifaceInfo = ifaceList.find(function(ifc) { return ifc.name === ifaceName; });
         var displayName = ifaceInfo ? ifaceInfo.display + ' (' + ifaceInfo.name + ')' : ifaceName;
-        wrapper.innerHTML +=
+        html =
             '<div class="box-title">NETWORK</div>' +
             '<div class="net-speed-display">' +
                 '<div class="up"><span class="label">↑ UP</span><span class="ns-up">0 KB/s</span></div>' +
@@ -115,6 +115,7 @@ function createTextModule(moduleId, slotIdx) {
             '<div class="box-info" data-role="info">' + displayName + '</div>';
     }
 
+    if (html) wrapper.insertAdjacentHTML('beforeend', html);
     return wrapper;
 }
 
