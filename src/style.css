@@ -162,6 +162,7 @@ html, body {
 .chart-module .box-title {
     white-space: nowrap;
 }
+.chart-module .box-value { font-size: 18px; }
 .chart-module .chart-canvas {
     display: block;
     width: 100%;
@@ -729,12 +730,6 @@ html, body {
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-}
-.slot-module-item[draggable="true"] {
-    cursor: grab;
-}
-.slot-module-item[draggable="true"]:active {
-    cursor: grabbing;
 }
 .slot-module-item .remove-btn {
     cursor: pointer;

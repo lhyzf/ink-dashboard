@@ -269,47 +269,83 @@ function setupSlotControl(slotIdx) {
             })(slotIdx, moduleId);
             item.appendChild(removeBtn);
 
-            // Drag support for text mode
+            // Drag support for text mode (pointer events for reliability)
             if (isTextMode) {
-                item.draggable = true;
-                item.addEventListener('dragstart', function(e) {
-                    e.dataTransfer.setData('text/plain', String(modIdx));
-                    e.dataTransfer.effectAllowed = 'move';
-                    item.style.opacity = '0.4';
-                });
-                item.addEventListener('dragend', function() {
-                    item.style.opacity = '';
-                });
-                item.addEventListener('dragover', function(e) {
+                item.style.cursor = 'grab';
+                item.addEventListener('pointerdown', function(e) {
+                    if (e.target.classList.contains('remove-btn')) return;
                     e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-                    item.style.borderTop = '2px solid #888';
-                });
-                item.addEventListener('dragleave', function() {
-                    item.style.borderTop = '';
-                });
-                item.addEventListener('drop', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    item.style.borderTop = '';
-                    var fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
-                    var toIdx = modIdx;
-                    if (isNaN(fromIdx) || fromIdx === toIdx) return;
-                    var mods = settings.panelSlots[slotIdx].modules;
-                    var moved = mods.splice(fromIdx, 1)[0];
-                    mods.splice(toIdx, 0, moved);
-                    saveSettings();
-                    renderAllSlots();
-                    renderSlotControls();
+                    var startY = e.clientY;
+                    var dragged = false;
+                    var clone = null;
+                    var origIdx = modIdx;
+
+                    function onMove(ev) {
+                        var dy = ev.clientY - startY;
+                        if (!dragged && Math.abs(dy) < 5) return;
+                        if (!dragged) {
+                            dragged = true;
+                            item.style.opacity = '0.3';
+                            clone = item.cloneNode(true);
+                            clone.style.position = 'fixed';
+                            clone.style.width = item.offsetWidth + 'px';
+                            clone.style.opacity = '0.8';
+                            clone.style.pointerEvents = 'none';
+                            clone.style.zIndex = '10000';
+                            document.body.appendChild(clone);
+                        }
+                        if (clone) {
+                            clone.style.left = (ev.clientX - item.offsetWidth / 2) + 'px';
+                            clone.style.top = (ev.clientY - 10) + 'px';
+                        }
+                        // Highlight drop target
+                        var items = container.querySelectorAll('.slot-module-item');
+                        items.forEach(function(el) { el.style.borderTop = ''; });
+                        var target = document.elementFromPoint(ev.clientX, ev.clientY);
+                        if (target && target.classList.contains('slot-module-item') && target !== item) {
+                            target.style.borderTop = '2px solid #888';
+                        }
+                    }
+
+                    function onUp(ev) {
+                        document.removeEventListener('pointermove', onMove);
+                        document.removeEventListener('pointerup', onUp);
+                        if (clone) { document.body.removeChild(clone); }
+                        item.style.opacity = '';
+                        if (!dragged) return;
+
+                        // Find drop target
+                        var items = container.querySelectorAll('.slot-module-item');
+                        items.forEach(function(el) { el.style.borderTop = ''; });
+                        var target = document.elementFromPoint(ev.clientX, ev.clientY);
+                        if (!target) return;
+                        // Walk up to find .slot-module-item
+                        while (target && !target.classList.contains('slot-module-item') && target !== container) {
+                            target = target.parentElement;
+                        }
+                        if (!target || target === item || !target.classList.contains('slot-module-item')) return;
+
+                        // Find target index
+                        var toIdx = -1;
+                        var allItems = Array.from(container.querySelectorAll('.slot-module-item'));
+                        toIdx = allItems.indexOf(target);
+                        if (toIdx < 0) return;
+
+                        var mods = settings.panelSlots[slotIdx].modules;
+                        var moved = mods.splice(origIdx, 1)[0];
+                        mods.splice(toIdx, 0, moved);
+                        saveSettings();
+                        renderAllSlots();
+                        renderSlotControls();
+                    }
+
+                    document.addEventListener('pointermove', onMove);
+                    document.addEventListener('pointerup', onUp);
                 });
             }
 
             container.appendChild(item);
         });
-        // Allow drops on the container itself (gap area)
-        if (isTextMode) {
-            container.addEventListener('dragover', function(e) { e.preventDefault(); });
-        }
 
         // Add module flow (no mode select — it's in the header)
         flowContainer.innerHTML = '';
