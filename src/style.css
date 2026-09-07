@@ -159,6 +159,9 @@ html, body {
     display: flex;
     flex-direction: column;
 }
+.chart-module .box-title {
+    white-space: nowrap;
+}
 .chart-module .chart-canvas {
     display: block;
     width: 100%;
@@ -720,6 +723,12 @@ html, body {
     border-radius: 3px;
     background: #fff;
     white-space: nowrap;
+}
+.slot-module-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 .slot-module-item[draggable="true"] {
     cursor: grab;

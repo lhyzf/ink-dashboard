@@ -250,17 +250,30 @@ function setupSlotControl(slotIdx) {
             var def = MODULE_DEFS[baseId];
             var item = document.createElement('div');
             item.className = 'slot-module-item';
-            item.textContent = def ? def.title : moduleId;
+
+            // Text label (flex:1 pushes remove btn to right)
+            var label = document.createElement('span');
+            label.className = 'slot-module-label';
+            label.textContent = def ? def.title : moduleId;
             if (moduleId.includes(':')) {
-                item.textContent += ':' + moduleId.split(':')[1];
+                label.textContent += ':' + moduleId.split(':')[1];
             }
+            item.appendChild(label);
+
+            // Remove button (fixed right)
+            var removeBtn = document.createElement('span');
+            removeBtn.className = 'remove-btn';
+            removeBtn.textContent = '×';
+            (function(sid, modId) {
+                removeBtn.addEventListener('click', function() { removeModuleFromSlot(sid, modId); });
+            })(slotIdx, moduleId);
+            item.appendChild(removeBtn);
 
             // Drag support for text mode
             if (isTextMode) {
                 item.draggable = true;
-                item.setAttribute('data-mod-idx', modIdx);
                 item.addEventListener('dragstart', function(e) {
-                    e.dataTransfer.setData('text/plain', modIdx);
+                    e.dataTransfer.setData('text/plain', String(modIdx));
                     e.dataTransfer.effectAllowed = 'move';
                     item.style.opacity = '0.4';
                 });
@@ -277,10 +290,11 @@ function setupSlotControl(slotIdx) {
                 });
                 item.addEventListener('drop', function(e) {
                     e.preventDefault();
+                    e.stopPropagation();
                     item.style.borderTop = '';
                     var fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
                     var toIdx = modIdx;
-                    if (fromIdx === toIdx) return;
+                    if (isNaN(fromIdx) || fromIdx === toIdx) return;
                     var mods = settings.panelSlots[slotIdx].modules;
                     var moved = mods.splice(fromIdx, 1)[0];
                     mods.splice(toIdx, 0, moved);
@@ -290,15 +304,12 @@ function setupSlotControl(slotIdx) {
                 });
             }
 
-            var removeBtn = document.createElement('span');
-            removeBtn.className = 'remove-btn';
-            removeBtn.textContent = '×';
-            (function(sid, modId) {
-                removeBtn.addEventListener('click', function() { removeModuleFromSlot(sid, modId); });
-            })(slotIdx, moduleId);
-            item.appendChild(removeBtn);
             container.appendChild(item);
         });
+        // Allow drops on the container itself (gap area)
+        if (isTextMode) {
+            container.addEventListener('dragover', function(e) { e.preventDefault(); });
+        }
 
         // Add module flow (no mode select — it's in the header)
         flowContainer.innerHTML = '';
