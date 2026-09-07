@@ -344,7 +344,15 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 var diskSel = document.createElement('select');
                 diskSel.className = 'slot-module-select';
                 var currentDisk = moduleId.split(':')[1] || '';
-                (cachedDiskList || []).forEach(function(d) {
+                var disks = cachedDiskList || [];
+                if (disks.length === 0) {
+                    var opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = currentDisk || '等待数据...';
+                    opt.disabled = true;
+                    diskSel.appendChild(opt);
+                }
+                disks.forEach(function(d) {
                     var opt = document.createElement('option');
                     opt.value = d.name;
                     opt.textContent = d.name;
@@ -352,6 +360,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
                     diskSel.appendChild(opt);
                 });
                 diskSel.addEventListener('change', function() {
+                    if (!diskSel.value) return;
                     var mods = settings.panelSlots[slotIdx].modules;
                     mods[modIdx] = 'disk-text:' + diskSel.value;
                     saveSettings();

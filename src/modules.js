@@ -323,8 +323,11 @@ function updateUI(info) {
 
     dom.offlineOverlay.classList.remove('visible');
 
+    // Pre-populate disk list for selectors
     if (info.disk_list?.length) {
+        var wasEmpty = cachedDiskList.length === 0;
         cachedDiskList = info.disk_list;
+        if (wasEmpty) renderSlotControls();
     }
 
     // --- CPU ---
