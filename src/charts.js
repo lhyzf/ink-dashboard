@@ -11,6 +11,7 @@ function initChart(cv) {
     var displayW = cv.getBoundingClientRect().width || 354;
     cv.width = displayW * DPR;
     cv.height = CHART_H * DPR;
+    cv.style.width = displayW + 'px';
     cv.style.height = CHART_H + 'px';
     var ctx = cv.getContext('2d');
     ctx.scale(DPR, DPR);

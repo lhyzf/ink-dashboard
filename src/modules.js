@@ -96,21 +96,62 @@ function createTextModule(moduleId, slotIdx) {
             '<div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>' +
             '<div class="box-info" data-role="info">--</div>';
     } else if (baseId === 'disk-text') {
+        var diskName = moduleId.split(':')[1] || '';
         wrapper.innerHTML +=
-            '<div class="box-title">DISK</div>' +
+            '<div class="box-title">DISK <select class="module-selector" data-role="disk-sel"></select></div>' +
             '<div class="box-value" data-role="value">-- / -- GB</div>' +
             '<div class="bar-track"><div class="bar-fill" data-role="bar"></div></div>' +
             '<div class="box-info" data-role="info">--</div>';
+        // Populate disk selector
+        var diskSel = wrapper.querySelector('[data-role="disk-sel"]');
+        var disks = cachedDiskList || [];
+        disks.forEach(function(d) {
+            var opt = document.createElement('option');
+            opt.value = d.name;
+            opt.textContent = d.name;
+            if (d.name === diskName) opt.selected = true;
+            diskSel.appendChild(opt);
+        });
+        diskSel.addEventListener('change', function() {
+            var newId = 'disk-text:' + diskSel.value;
+            var mods = settings.panelSlots[slotIdx].modules;
+            var idx = mods.indexOf(moduleId);
+            if (idx >= 0) mods[idx] = newId;
+            moduleId = newId;
+            wrapper.setAttribute('data-module', newId);
+            saveSettings();
+            renderSlotControls();
+        });
     } else if (baseId === 'net-text') {
         var ifaceName = moduleId.split(':')[1] || '--';
         var ifaceInfo = ifaceList.find(function(i) { return i.name === ifaceName; });
         var displayName = ifaceInfo ? ifaceInfo.display + ' (' + ifaceInfo.name + ')' : ifaceName;
         wrapper.innerHTML +=
-            '<div class="box-title">NETWORK <span class="box-value" data-role="iface-name">' + displayName + '</span></div>' +
+            '<div class="box-title">NETWORK <select class="module-selector" data-role="iface-sel"></select></div>' +
             '<div class="net-speed-display">' +
                 '<div class="up"><span class="label">↑ UP</span><span class="ns-up">0 KB/s</span></div>' +
                 '<div class="down"><span class="label">↓ DN</span><span class="ns-dn">0 KB/s</span></div>' +
             '</div>';
+        // Populate interface selector
+        var ifaceSel = wrapper.querySelector('[data-role="iface-sel"]');
+        (ifaceList || []).forEach(function(iface) {
+            var opt = document.createElement('option');
+            opt.value = iface.name;
+            opt.textContent = iface.display + ' (' + iface.name + ')';
+            if (iface.name === ifaceName) opt.selected = true;
+            ifaceSel.appendChild(opt);
+        });
+        ifaceSel.addEventListener('change', function() {
+            var newId = 'net-text:' + ifaceSel.value;
+            var mods = settings.panelSlots[slotIdx].modules;
+            var idx = mods.indexOf(moduleId);
+            if (idx >= 0) mods[idx] = newId;
+            moduleId = newId;
+            wrapper.setAttribute('data-module', newId);
+            // Reset history for old interface
+            saveSettings();
+            renderSlotControls();
+        });
     }
 
     return wrapper;
@@ -291,6 +332,7 @@ async function switchSource(id, name) {
         var info = await window.__TAURI__.core.invoke('get_source_info', { sourceId: id });
         if (info) updateUI(info);
     }
+    renderAllSlots();
 }
 
 // BUG FIX 2: use openPopup for fixed positioning
