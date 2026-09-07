@@ -122,10 +122,19 @@ function createCompactModule(moduleId, slotIdx) {
     return createTextModule(moduleId, slotIdx);
 }
 
+function firstActiveIface() {
+    for (var i = 0; i < ifaceList.length; i++) {
+        if ((ifaceList[i].upload || 0) > 0 || (ifaceList[i].download || 0) > 0) {
+            return ifaceList[i].name;
+        }
+    }
+    return ifaceList.length > 0 ? ifaceList[0].name : '';
+}
+
 function resolveNetModuleId(moduleId) {
     var baseId = moduleId.split(':')[0];
     if ((baseId === 'net-chart' || baseId === 'net-text') && !moduleId.includes(':')) {
-        var defaultIface = ifaceList.length > 0 ? ifaceList[0].name : '';
+        var defaultIface = firstActiveIface();
         if (defaultIface) return baseId + ':' + defaultIface;
     }
     return moduleId;

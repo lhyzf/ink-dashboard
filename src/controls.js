@@ -306,7 +306,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
             if (item === 'net') {
                 var ifaceSel = document.createElement('select');
                 ifaceSel.className = 'slot-module-select';
-                var currentIface = moduleId.split(':')[1] || '';
+                var currentIface = moduleId.split(':')[1] || firstActiveIface();
                 (ifaceList || []).forEach(function(ifc) {
                     var opt = document.createElement('option');
                     opt.value = ifc.name;
@@ -345,14 +345,20 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 diskSel.className = 'slot-module-select';
                 var currentDisk = moduleId.split(':')[1] || '';
                 var disks = cachedDiskList || [];
-                if (disks.length === 0) {
+                // Deduplicate by name
+                var seen = {};
+                var uniqueDisks = [];
+                disks.forEach(function(d) {
+                    if (!seen[d.name]) { seen[d.name] = true; uniqueDisks.push(d); }
+                });
+                if (uniqueDisks.length === 0) {
                     var opt = document.createElement('option');
                     opt.value = '';
                     opt.textContent = currentDisk || '等待数据...';
                     opt.disabled = true;
                     diskSel.appendChild(opt);
                 }
-                disks.forEach(function(d) {
+                uniqueDisks.forEach(function(d) {
                     var opt = document.createElement('option');
                     opt.value = d.name;
                     opt.textContent = d.name;
