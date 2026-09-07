@@ -245,7 +245,12 @@ function setupSlotControl(slotIdx, _modeChanging) {
         if (modeSelect && !modeSelect._bound) {
             modeSelect._bound = true;
             modeSelect.addEventListener('change', function() {
-                settings.panelSlots[slotIdx].modules = [];
+                var newMode = modeSelect.value;
+                if (newMode === 'chart') {
+                    settings.panelSlots[slotIdx].modules = ['cpu-chart'];
+                } else {
+                    settings.panelSlots[slotIdx].modules = [];
+                }
                 saveSettings();
                 setupSlotControl(slotIdx, true);
                 renderAllSlots();
@@ -300,7 +305,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
             // For net modules, show sub-select for interface
             if (item === 'net') {
                 var ifaceSel = document.createElement('select');
-                ifaceSel.className = 'slot-module-sub';
+                ifaceSel.className = 'slot-module-select';
                 var currentIface = moduleId.split(':')[1] || '';
                 (ifaceList || []).forEach(function(ifc) {
                     var opt = document.createElement('option');
@@ -311,7 +316,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 });
                 ifaceSel.addEventListener('change', function() {
                     var mods = settings.panelSlots[slotIdx].modules;
-                    var newId = 'net' + suffix + ':' + ifaceSel.value;
+                    var newId = newItem + suffix + ':' + ifaceSel.value;
                     if (isChart) {
                         settings.panelSlots[slotIdx].modules = [newId];
                     } else {
@@ -326,8 +331,41 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 wrap.appendChild(sel);
                 wrap.appendChild(ifaceSel);
                 if (!isChart) {
+                    var spacer = document.createElement('span');
+                    spacer.style.flex = '1';
+                    wrap.appendChild(spacer);
                     wrap.appendChild(buildRemoveBtn(slotIdx, moduleId));
                 }
+                return wrap;
+            }
+
+            // For disk modules (text mode), show sub-select for disk name
+            if (item === 'disk' && !isChart) {
+                var diskSel = document.createElement('select');
+                diskSel.className = 'slot-module-select';
+                var currentDisk = moduleId.split(':')[1] || '';
+                (cachedDiskList || []).forEach(function(d) {
+                    var opt = document.createElement('option');
+                    opt.value = d.name;
+                    opt.textContent = d.name;
+                    if (d.name === currentDisk) opt.selected = true;
+                    diskSel.appendChild(opt);
+                });
+                diskSel.addEventListener('change', function() {
+                    var mods = settings.panelSlots[slotIdx].modules;
+                    mods[modIdx] = 'disk-text:' + diskSel.value;
+                    saveSettings();
+                    renderAllSlots();
+                    setupSlotControl(slotIdx, true);
+                });
+                var wrap = document.createElement('div');
+                wrap.className = 'slot-module-item';
+                wrap.appendChild(sel);
+                wrap.appendChild(diskSel);
+                var spacer = document.createElement('span');
+                spacer.style.flex = '1';
+                wrap.appendChild(spacer);
+                wrap.appendChild(buildRemoveBtn(slotIdx, moduleId));
                 return wrap;
             }
 
@@ -335,6 +373,9 @@ function setupSlotControl(slotIdx, _modeChanging) {
             wrap.className = 'slot-module-item';
             wrap.appendChild(sel);
             if (!isChart) {
+                var spacer = document.createElement('span');
+                spacer.style.flex = '1';
+                wrap.appendChild(spacer);
                 wrap.appendChild(buildRemoveBtn(slotIdx, moduleId));
             }
             return wrap;
