@@ -235,20 +235,6 @@ html, body {
 }
 .box-value { font-size: 24px; font-weight: 600; line-height: 1.2; }
 .box-info { font-size: 11px; color: #999; margin-top: 4px; }
-.module-selector {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0;
-    color: #666;
-    border: 1px solid #ddd;
-    border-radius: 3px;
-    padding: 1px 4px;
-    background: transparent;
-    cursor: pointer;
-    outline: none;
-    max-width: 160px;
-}
-.module-selector:hover { background: #f0f0f0; }
 
 /* Text module overrides (must come after base .box-title) */
 .text-module .box-title {
