@@ -15,6 +15,7 @@
                     <div class="time" id="time">00:00:00</div>
                     <div class="date-weekday-row">
                         <div class="peak-valley-tag" id="peak-valley">峰</div>
+                        <span class="ds-balance" id="ds-balance"></span>
                         <div class="date-weekday-col">
                             <div class="date" id="date">2025-01-01</div>
                             <div class="weekday" id="weekday">星期三</div>
@@ -53,6 +54,7 @@
                     <div class="clock-time" id="clock-time">00:00:00</div>
                     <div class="date-weekday-row">
                         <div class="clock-peak-valley" id="clock-peak-valley">峰</div>
+                        <span class="ds-balance clock-ds-balance" id="clock-ds-balance"></span>
                         <div class="date-weekday-col">
                             <div class="clock-date" id="clock-date">2025-01-01</div>
                             <div class="clock-weekday" id="clock-weekday">星期三</div>
@@ -145,6 +147,11 @@
                         <span class="input-unit">:</span>
                         <input type="number" id="ratio-h" class="control-input ratio-input" min="1" max="32" value="9">
                     </div>
+                </div>
+                <div class="control-divider"></div>
+                <div class="control-section">
+                    <div class="control-label">DeepSeek API Key</div>
+                    <input type="password" id="ds-api-key" class="control-input" placeholder="sk-..." style="width:100%;box-sizing:border-box;">
                 </div>
                 <div class="control-divider"></div>
                 <div class="control-section">

@@ -95,4 +95,17 @@ controlOverlay.addEventListener('click', function(e) {
     applyScale();
     updateControlUI();
     startScheduleChecker();
+
+    // DeepSeek API key input
+    var dsKeyInput = document.getElementById('ds-api-key');
+    if (dsKeyInput) {
+        dsKeyInput.value = settings.deepseekApiKey || '';
+        dsKeyInput.addEventListener('change', function() {
+            settings.deepseekApiKey = dsKeyInput.value.trim();
+            saveSettings();
+            fetchDeepseekBalance();
+            startBalanceTimer();
+        });
+    }
+    startBalanceTimer();
 })();

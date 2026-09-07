@@ -78,6 +78,16 @@ html, body {
     color: #333;
     letter-spacing: 1px;
 }
+.ds-balance {
+    font-size: 18px;
+    font-weight: 600;
+    color: #555;
+    margin-left: 8px;
+    white-space: nowrap;
+}
+.clock-ds-balance {
+    font-size: 16px;
+}
 
 /* === Slot-0 (top-right, replaces old mem-disk-box) === */
 #slot-0 {

@@ -28,6 +28,40 @@ function updatePeakValley() {
     if (el2) el2.textContent = text;
 }
 
+// === DeepSeek Balance ===
+var DS_BALANCE_INTERVAL = 15 * 60 * 1000; // 15 minutes
+var dsBalanceTimer = null;
+
+function updateBalanceDisplay(data) {
+    var el1 = document.getElementById('ds-balance');
+    var el2 = document.getElementById('clock-ds-balance');
+    var text = '';
+    if (data && !data.error) {
+        var sym = data.currency === 'USD' ? '$' : '¥';
+        text = sym + parseFloat(data.total_balance).toFixed(2);
+    }
+    if (el1) el1.textContent = text;
+    if (el2) el2.textContent = text;
+}
+
+function fetchDeepseekBalance() {
+    var key = settings.deepseekApiKey;
+    if (!key) { updateBalanceDisplay(null); return; }
+    if (window.__TAURI__?.invoke) {
+        window.__TAURI__.invoke('fetch_deepseek_balance', { apiKey: key }).then(function(result) {
+            updateBalanceDisplay(result);
+        }).catch(function() {
+            updateBalanceDisplay(null);
+        });
+    }
+}
+
+function startBalanceTimer() {
+    if (dsBalanceTimer) clearInterval(dsBalanceTimer);
+    fetchDeepseekBalance();
+    dsBalanceTimer = setInterval(fetchDeepseekBalance, DS_BALANCE_INTERVAL);
+}
+
 function updateTime() {
     var d = new Date();
     var timeStr = pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());

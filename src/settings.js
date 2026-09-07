@@ -14,6 +14,7 @@ var settings = {
         { start: '09:00', end: '12:00' },
         { start: '14:00', end: '18:00' },
     ],
+    deepseekApiKey: '',
     panelSlots: [
         { modules: ['mem-text', 'disk-text:Macintosh HD'] },
         { modules: ['cpu-chart'] },

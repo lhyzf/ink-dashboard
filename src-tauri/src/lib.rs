@@ -185,6 +185,73 @@ fn get_source_info(state: tauri::State<Arc<AppState>>, source_id: String) -> Opt
     sources.get(&source_id).map(|s| s.info.clone())
 }
 
+#[derive(Serialize, Clone)]
+struct DeepseekBalance {
+    is_available: bool,
+    total_balance: String,
+    currency: String,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn fetch_deepseek_balance(api_key: String) -> DeepseekBalance {
+    let client = reqwest::blocking::Client::new();
+    match client
+        .get("https://api.deepseek.com/user/balance")
+        .header("Authorization", format!("Bearer {}", api_key))
+        .header("Accept", "application/json")
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+    {
+        Ok(resp) => {
+            if !resp.status().is_success() {
+                return DeepseekBalance {
+                    is_available: false,
+                    total_balance: "0".into(),
+                    currency: "CNY".into(),
+                    error: Some(format!("HTTP {}", resp.status())),
+                };
+            }
+            match resp.json::<serde_json::Value>() {
+                Ok(json) => {
+                    let is_available = json["is_available"].as_bool().unwrap_or(false);
+                    let infos = json["balance_infos"].as_array();
+                    let (total, currency) = if let Some(arr) = infos {
+                        if let Some(first) = arr.first() {
+                            (
+                                first["total_balance"].as_str().unwrap_or("0").to_string(),
+                                first["currency"].as_str().unwrap_or("CNY").to_string(),
+                            )
+                        } else {
+                            ("0".into(), "CNY".into())
+                        }
+                    } else {
+                        ("0".into(), "CNY".into())
+                    };
+                    DeepseekBalance {
+                        is_available,
+                        total_balance: total,
+                        currency,
+                        error: None,
+                    }
+                }
+                Err(e) => DeepseekBalance {
+                    is_available: false,
+                    total_balance: "0".into(),
+                    currency: "CNY".into(),
+                    error: Some(e.to_string()),
+                },
+            }
+        }
+        Err(e) => DeepseekBalance {
+            is_available: false,
+            total_balance: "0".into(),
+            currency: "CNY".into(),
+            error: Some(e.to_string()),
+        },
+    }
+}
+
 pub fn main() {
     let receiver_port: u16 = std::env::args()
         .find(|a| a.starts_with("--receiver-port="))
@@ -211,7 +278,8 @@ pub fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            get_sources, set_active_source, get_source_info, load_settings, save_settings
+            get_sources, set_active_source, get_source_info, load_settings, save_settings,
+            fetch_deepseek_balance
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
