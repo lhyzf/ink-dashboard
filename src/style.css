@@ -178,6 +178,7 @@ html, body {
 .chart-module .chart-canvas {
     display: block;
     width: 100%;
+    height: 190px; /* = charts.js CHART_H；固定 CSS 高度，位图分辨率由 sizeChart 同步 */
     margin-top: 8px;
 }
 /* BUG FIX 1: net-chart speed display above canvas */

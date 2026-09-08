@@ -1,5 +1,5 @@
 // === 折线图 ===
-var CHART_H = 190, DPR = 2;
+var CHART_H = 190;
 var MAX_POINTS = 60;
 var cpuHistory = [];
 var gpuHistory = [];
@@ -7,18 +7,45 @@ var memHistory = [];
 
 var chartInstances = {};
 
-function initChart(cv) {
-    var displayW = cv.getBoundingClientRect().width || 354;
-    cv.width = displayW * DPR;
-    cv.height = CHART_H * DPR;
-    cv.style.width = displayW + 'px';
-    cv.style.height = CHART_H + 'px';
-    var ctx = cv.getContext('2d');
-    ctx.scale(DPR, DPR);
-    return { ctx: ctx, w: displayW };
+// 显示尺寸完全由 CSS 控制(.chart-canvas width:100% / height:190px)，canvas 在任何平台/时序下都填满容器。
+// 这里只负责把位图分辨率与当前 CSS 尺寸 + devicePixelRatio 对齐。
+function sizeChart(chart) {
+    var cv = chart.cv;
+    var cssW = cv.clientWidth || 0;
+    if (cssW <= 0) return; // 隐藏(如时钟屏)时保留原尺寸，重新显示后由 ResizeObserver 恢复
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var bw = Math.round(cssW * dpr);
+    var bh = Math.round(CHART_H * dpr);
+    if (cv.width !== bw) cv.width = bw;
+    if (cv.height !== bh) cv.height = bh;
+    // 设置 width/height 会重置变换，须在之后重新建立 CSS 像素→位图像素映射
+    chart.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    chart.w = cssW;
 }
 
+function initChart(cv) {
+    var chart = { cv: cv, ctx: cv.getContext('2d'), w: 0 };
+    sizeChart(chart);
+    if (typeof ResizeObserver !== 'undefined') {
+        // observer 挂在 canvas 元素上：renderAllSlots/reinitAllCharts 重建实例时复用，避免泄漏
+        if (!cv._chartRO) {
+            cv._chartRO = new ResizeObserver(function() {
+                var c = cv._chart;
+                if (c) sizeChart(c);
+            });
+            cv._chartRO.observe(cv);
+        }
+        cv._chart = chart;
+    }
+    return chart;
+}
+
+// 浏览器缩放/跨屏/窗口切换导致 devicePixelRatio 变化时无需专门监听：
+// Chromium 的 resize 事件先于新 DPR 生效，时机不可靠；每次绘制前的 sizeChart 会在 1s 数据周期内自愈。
+
 function drawChart(chart, data, color) {
+    sizeChart(chart); // 每次绘制前对齐：容器尺寸/--hx/devicePixelRatio 变化都能在下一帧自愈
+    if (chart.w <= 0) return; // 隐藏(时钟屏)时跳过，可见后首个绘制周期自动恢复
     var w = chart.w, h = CHART_H, pt = 16, pb = 6, pl = 6, pr = 6;
     var ctx = chart.ctx;
     var mx = 100;
@@ -53,6 +80,8 @@ function drawChart(chart, data, color) {
 }
 
 function drawNetChart(chart, upData, dnData) {
+    sizeChart(chart);
+    if (chart.w <= 0) return;
     var w = chart.w, h = CHART_H, pt = 16, pb = 6, pl = 6, pr = 50;
     var ctx = chart.ctx;
     ctx.clearRect(0, 0, w, h);
