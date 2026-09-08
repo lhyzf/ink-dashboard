@@ -47,8 +47,8 @@ function updateBalanceDisplay(data) {
 function fetchDeepseekBalance() {
     var key = settings.deepseekApiKey;
     if (!key) { updateBalanceDisplay(null); return; }
-    if (window.__TAURI__?.invoke) {
-        window.__TAURI__.invoke('fetch_deepseek_balance', { apiKey: key }).then(function(result) {
+    if (window.__TAURI__?.core?.invoke) {
+        window.__TAURI__.core.invoke('fetch_deepseek_balance', { apiKey: key }).then(function(result) {
             updateBalanceDisplay(result);
         }).catch(function() {
             updateBalanceDisplay(null);

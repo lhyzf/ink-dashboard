@@ -286,9 +286,14 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 if (newItem === 'net') {
                     var existing = moduleId.split(':')[1] || (ifaceList.length > 0 ? ifaceList[0].name : '');
                     if (!existing) { sel.value = item; return; }
-                    newId = 'net-' + suffix.replace('-','') + ':' + existing;
-                    // Wait, suffix is '-chart' or '-text', so 'net' + '-chart' = 'net-chart'
                     newId = newItem + suffix + ':' + existing;
+                }
+                // For disk, need disk name — use existing or first available
+                if (newItem === 'disk') {
+                    var existingDisk = moduleId.split(':')[0] === 'disk-text' ? moduleId.split(':')[1] : '';
+                    var disk = existingDisk || (cachedDiskList.length > 0 ? cachedDiskList[0].name : '');
+                    if (!disk) { sel.value = item; return; }
+                    newId = 'disk-text:' + disk;
                 }
                 var mods = settings.panelSlots[slotIdx].modules;
                 if (isChart) {
