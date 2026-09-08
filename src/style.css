@@ -797,3 +797,27 @@ html, body {
     white-space: nowrap;
 }
 .add-module-flow button:hover { background: #f0f0f0; }
+
+/* === 每源布局状态行 === */
+.layout-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+.layout-state-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    max-width: 640px;
+}
+.layout-state-text {
+    font-size: 11px;
+    color: #666;
+    white-space: nowrap;
+}
+.layout-state-btn {
+    font-size: 10px;
+    padding: 1px 8px;
+}

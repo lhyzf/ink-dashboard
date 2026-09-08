@@ -221,6 +221,7 @@ function renderSlotControls() {
     for (var i = 0; i < 4; i++) {
         setupSlotControl(i);
     }
+    renderLayoutState();
 }
 
 function setupSlotControl(slotIdx, _modeChanging) {
@@ -246,6 +247,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
             modeSelect._bound = true;
             modeSelect.addEventListener('change', function() {
                 var newMode = modeSelect.value;
+                mutableLayout(); // 共享默认布局 → 派生当前源副本
                 if (newMode === 'chart') {
                     settings.panelSlots[slotIdx].modules = ['cpu-chart'];
                 } else {
@@ -295,6 +297,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
                     if (!disk) { sel.value = item; return; }
                     newId = 'disk-text:' + disk;
                 }
+                mutableLayout(); // 共享默认布局 → 派生当前源副本
                 var mods = settings.panelSlots[slotIdx].modules;
                 if (isChart) {
                     mods = [newId];
@@ -319,7 +322,16 @@ function setupSlotControl(slotIdx, _modeChanging) {
                     if (ifc.name === currentIface) opt.selected = true;
                     ifaceSel.appendChild(opt);
                 });
+                var ifaceFound = (ifaceList || []).some(function(ifc) { return ifc.name === currentIface; });
+                if (currentIface && !ifaceFound) {
+                    var missOpt = document.createElement('option');
+                    missOpt.value = '';
+                    missOpt.disabled = true;
+                    missOpt.textContent = currentIface + ' (该设备不可用)';
+                    ifaceSel.appendChild(missOpt);
+                }
                 ifaceSel.addEventListener('change', function() {
+                    mutableLayout(); // 共享默认布局 → 派生当前源副本
                     var mods = settings.panelSlots[slotIdx].modules;
                     var newId = item + suffix + ':' + ifaceSel.value;
                     if (isChart) {
@@ -370,8 +382,17 @@ function setupSlotControl(slotIdx, _modeChanging) {
                     if (d.name === currentDisk) opt.selected = true;
                     diskSel.appendChild(opt);
                 });
+                var diskFound = uniqueDisks.some(function(d) { return d.name === currentDisk; });
+                if (currentDisk && !diskFound) {
+                    var missOpt = document.createElement('option');
+                    missOpt.value = '';
+                    missOpt.disabled = true;
+                    missOpt.textContent = currentDisk + ' (该设备不可用)';
+                    diskSel.appendChild(missOpt);
+                }
                 diskSel.addEventListener('change', function() {
                     if (!diskSel.value) return;
+                    mutableLayout(); // 共享默认布局 → 派生当前源副本
                     var mods = settings.panelSlots[slotIdx].modules;
                     mods[modIdx] = 'disk-text:' + diskSel.value;
                     saveSettings();
@@ -472,6 +493,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
                         if (toIdx < 0) return;
                         var rect = target.getBoundingClientRect();
                         if (ev.clientY >= rect.top + rect.height / 2) toIdx += 1;
+                        mutableLayout(); // 共享默认布局 → 派生当前源副本
                         var mods = settings.panelSlots[slotIdx].modules;
                         var moved = mods.splice(origIdx, 1)[0];
                         if (toIdx > origIdx) toIdx--;
@@ -516,6 +538,7 @@ function setupSlotControl(slotIdx, _modeChanging) {
                 setupSlotControl(slotIdx, true);
             });
         }
+        renderLayoutState();
 }
 
 function updateControlUI() {
@@ -525,6 +548,60 @@ function updateControlUI() {
     renderDisplayRatio();
     renderPeakRanges();
     renderScheduleList();
+    renderSlotControls();
+}
+
+// === 每源布局状态（面板布局区顶行） ===
+function renderLayoutState() {
+    var row = document.getElementById('layout-state-row');
+    if (!row) return;
+    row.innerHTML = '';
+    var r = resolvedLayout(activeSourceId);
+
+    var txt = document.createElement('span');
+    txt.className = 'layout-state-text';
+    if (r.shared) {
+        txt.textContent = '布局：所有源共享默认模板（改动会先作用于当前源）';
+    } else {
+        txt.textContent = '布局：当前源 "' + activeSourceName + '" 独立（与其他源互不影响）';
+    }
+    row.appendChild(txt);
+
+    if (!r.shared) {
+        var btnShare = document.createElement('button');
+        btnShare.className = 'ctrl-btn layout-state-btn';
+        btnShare.textContent = '设为所有源默认';
+        btnShare.title = '复制当前源布局为共享默认模板，供其余未定制源回退使用';
+        btnShare.addEventListener('click', function() { shareActiveLayoutToAll(); });
+        row.appendChild(btnShare);
+
+        var btnReset = document.createElement('button');
+        btnReset.className = 'ctrl-btn layout-state-btn';
+        btnReset.textContent = '恢复默认';
+        btnReset.title = '删除当前源的定制，回退到共享默认模板';
+        btnReset.addEventListener('click', function() { resetActiveLayoutToDefault(); });
+        row.appendChild(btnReset);
+    }
+}
+
+function shareActiveLayoutToAll() {
+    var r = resolvedLayout(activeSourceId);
+    if (r.shared) return;
+    if (!settings.layouts) settings.layouts = {};
+    settings.layouts[LAYOUT_DEFAULT_KEY] = { slots: cloneLayoutSlots(r.slots) };
+    delete settings.layouts[activeSourceId];
+    syncPanelSlotsAlias();
+    saveSettings();
+    renderAllSlots();
+    renderSlotControls();
+}
+
+function resetActiveLayoutToDefault() {
+    if (!settings.layouts) settings.layouts = {};
+    delete settings.layouts[activeSourceId];
+    syncPanelSlotsAlias();
+    saveSettings();
+    renderAllSlots();
     renderSlotControls();
 }
 

@@ -58,6 +58,31 @@ controlOverlay.addEventListener('click', function(e) {
 
 // === 启动 ===
 (async function() {
+    await loadSettings();
+
+    // === 每源布局初始化 ===
+    if (!settings.layouts) settings.layouts = {};
+    if (!settings.layouts[LAYOUT_DEFAULT_KEY]) {
+        settings.layouts[LAYOUT_DEFAULT_KEY] = { slots: defaultPanelSlots() };
+    }
+    if (settings.activeSourceId && settings.activeSourceId !== '__local__') {
+        activeSourceId = settings.activeSourceId;
+        activeSourceName = settings.activeSourceName || activeSourceId;
+        dom.sourceName.textContent = activeSourceName;
+    } else {
+        settings.activeSourceId = '__local__';
+        settings.activeSourceName = '本地';
+    }
+    syncPanelSlotsAlias();
+
+    // 后端活动源同步（若恢复的是远程源，其推送才会被转发到前端）
+    if (window.__TAURI__?.core) {
+        try {
+            await window.__TAURI__.core.invoke('set_active_source', { sourceId: activeSourceId });
+        } catch (e) {}
+    }
+
+    // 注册数据推送（置于活动源确定之后，避免用错源的数据渲染）
     try {
         var { listen } = window.__TAURI__.event;
         await listen('sys-info', function(event) {
@@ -65,20 +90,6 @@ controlOverlay.addEventListener('click', function(e) {
         });
     } catch (e) {
         // Graceful degradation: no event listener
-    }
-
-    await loadSettings();
-
-    if (!settings.panelSlots || !settings.panelSlots.length) {
-        settings.panelSlots = [
-            { modules: ['mem-text', 'disk-text:Macintosh HD'] },
-            { modules: ['cpu-chart'] },
-            { modules: ['gpu-chart'] },
-            { modules: [] },
-        ];
-    }
-    while (settings.panelSlots.length < 4) {
-        settings.panelSlots.push({ modules: [] });
     }
 
     renderAllSlots();

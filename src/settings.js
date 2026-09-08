@@ -1,4 +1,53 @@
 // === 设置 ===
+// === 每源布局模型 (v2) ===
+// layouts: { '<source-id>': { slots: [{modules:[...]} ×4] }, '__default__': 共享默认模板 }
+// 某源未定制时回退到 '__default__'；对该源布局的任何写入都会先派生(copy-on-write)专属副本，
+// 因此磁盘/网络接口等资源名按源独立保存，互不污染。
+var LAYOUT_DEFAULT_KEY = '__default__';
+
+function defaultPanelSlots() {
+    return [
+        { modules: ['mem-text', 'disk-text:Macintosh HD'] },
+        { modules: ['cpu-chart'] },
+        { modules: ['gpu-chart'] },
+        { modules: [] },
+    ];
+}
+
+function cloneLayoutSlots(slots) {
+    return JSON.parse(JSON.stringify(slots));
+}
+
+function currentSourceId() {
+    return (typeof activeSourceId !== 'undefined' && activeSourceId) ? activeSourceId : '__local__';
+}
+
+// 解析某源生效布局；未定制时回退共享默认模板（shared=true 表示写入前必须先派生）
+function resolvedLayout(sourceId) {
+    var map = settings.layouts || {};
+    if (sourceId && map[sourceId]) return { slots: map[sourceId].slots, shared: false };
+    if (map[LAYOUT_DEFAULT_KEY]) return { slots: map[LAYOUT_DEFAULT_KEY].slots, shared: true };
+    return { slots: defaultPanelSlots(), shared: true };
+}
+
+// settings.panelSlots 别名 → 当前源生效布局的 slots（读取统一入口）
+function syncPanelSlotsAlias() {
+    settings.panelSlots = resolvedLayout(currentSourceId()).slots;
+    return settings.panelSlots;
+}
+
+// 返回当前源可写布局；仍处于共享默认时先派生专属副本（所有写入前的统一入口）
+function mutableLayout() {
+    var map = settings.layouts || (settings.layouts = {});
+    var id = currentSourceId();
+    if (!map[id]) {
+        if (!map[LAYOUT_DEFAULT_KEY]) map[LAYOUT_DEFAULT_KEY] = { slots: defaultPanelSlots() };
+        map[id] = { slots: cloneLayoutSlots(map[LAYOUT_DEFAULT_KEY].slots) };
+    }
+    settings.panelSlots = map[id].slots;
+    return map[id];
+}
+
 var settings = {
     defaultScreen: 'screen-dashboard',
     animType: 'stripe',
@@ -15,13 +64,13 @@ var settings = {
         { start: '14:00', end: '18:00' },
     ],
     deepseekApiKey: '',
-    panelSlots: [
-        { modules: ['mem-text', 'disk-text:Macintosh HD'] },
-        { modules: ['cpu-chart'] },
-        { modules: ['gpu-chart'] },
-        { modules: [] },
-    ],
+    activeSourceId: '__local__',
+    activeSourceName: '本地',
+    layouts: {
+        [LAYOUT_DEFAULT_KEY]: { slots: defaultPanelSlots() },
+    },
 };
+settings.panelSlots = defaultPanelSlots(); // 别名占位，加载/切换时由 syncPanelSlotsAlias 指向生效布局
 
 // === 画布缩放 ===
 var DW = 1280, DH = 720;
@@ -155,7 +204,28 @@ async function loadSettings() {
                 }
             }
 
+            // v2: 旧全局 panelSlots → 共享默认模板（v1 文件迁移；各源回退共用，编辑时按源派生）
+            if (data.panelSlots && !data.layouts) {
+                data.layouts = {};
+                data.layouts[LAYOUT_DEFAULT_KEY] = { slots: cloneLayoutSlots(data.panelSlots) };
+            }
+            delete data.panelSlots;
+
             settings = { ...settings, ...data };
+
+            // 保证布局结构与活动源字段完整
+            if (!settings.layouts) settings.layouts = {};
+            if (!settings.layouts[LAYOUT_DEFAULT_KEY]) {
+                settings.layouts[LAYOUT_DEFAULT_KEY] = { slots: defaultPanelSlots() };
+            }
+            Object.keys(settings.layouts).forEach(function(key) {
+                var slots = settings.layouts[key].slots || [];
+                while (slots.length < 4) slots.push({ modules: [] });
+                settings.layouts[key].slots = slots;
+            });
+            if (!settings.activeSourceId) settings.activeSourceId = '__local__';
+            if (!settings.activeSourceName) settings.activeSourceName = '本地';
+            syncPanelSlotsAlias();
             animDuration = settings.animConfig.stripe.duration;
         }
     } catch (e) {
@@ -166,7 +236,11 @@ async function loadSettings() {
 async function saveSettings() {
     if (!window.__TAURI__?.core) return;
     try {
-        await window.__TAURI__.core.invoke('save_settings', { settings: JSON.stringify(settings) });
+        var payload = {};
+        for (var k in settings) {
+            if (k !== 'panelSlots') payload[k] = settings[k]; // panelSlots 仅为活动别名，不入库
+        }
+        await window.__TAURI__.core.invoke('save_settings', { settings: JSON.stringify(payload) });
     } catch (e) {
         console.warn('保存设置失败:', e);
     }

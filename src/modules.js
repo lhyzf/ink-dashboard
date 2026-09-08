@@ -142,11 +142,21 @@ function resolveNetModuleId(moduleId) {
 }
 
 function renderSlot(slotIndex) {
+    if (!settings.panelSlots) syncPanelSlotsAlias();
     var config = settings.panelSlots[slotIndex];
     var slotEl = document.getElementById('slot-' + slotIndex);
     if (!slotEl) return;
 
-    // Fix net module IDs that lack interface suffix
+    // Fix net module IDs that lack interface suffix.
+    // 共享默认模板上的裸 net 模块：有接口可解析时先派生当前源副本，避免把别的源写进默认
+    var needsResolve = config.modules.some(function(m) {
+        var b = m.split(':')[0];
+        return (b === 'net-chart' || b === 'net-text') && m.indexOf(':') < 0;
+    });
+    if (needsResolve && firstActiveIface()) {
+        mutableLayout();
+        config = settings.panelSlots[slotIndex];
+    }
     var fixed = false;
     config.modules = config.modules.map(function(m) {
         var resolved = resolveNetModuleId(m);
@@ -243,6 +253,7 @@ function findCharts(moduleId) {
 
 // === Slot settings ===
 function addModuleToSlot(slotIdx, moduleId) {
+    mutableLayout(); // 共享默认布局 → 派生当前源副本后再写入
     var slot = settings.panelSlots[slotIdx];
     var baseId = moduleId.split(':')[0];
     var def = MODULE_DEFS[baseId];
@@ -266,6 +277,7 @@ function addModuleToSlot(slotIdx, moduleId) {
 }
 
 function removeModuleFromSlot(slotIdx, moduleId) {
+    mutableLayout(); // 共享默认布局 → 派生当前源副本后再写入
     var slot = settings.panelSlots[slotIdx];
     slot.modules = slot.modules.filter(function(m) { return m !== moduleId; });
     saveSettings();
@@ -318,6 +330,9 @@ async function switchSource(id, name) {
     dom.sourceName.textContent = name;
     lastDataTime = Date.now();
     dom.sourceDot.style.background = dotColor(lastDataTime);
+    settings.activeSourceId = id;
+    settings.activeSourceName = name;
+    saveSettings();
 
     cpuHistory.length = 0;
     gpuHistory.length = 0;
@@ -325,6 +340,13 @@ async function switchSource(id, name) {
     netHistoryMap = {};
     gpuModel = '--';
     ifaceList = [];
+    cachedDiskList = [];
+
+    // 每源布局：别名指向新源生效布局并重建面板
+    syncPanelSlotsAlias();
+    chartInstances = {};
+    renderAllSlots();
+    renderSlotControls();
 
     if (window.__TAURI__?.core) {
         await window.__TAURI__.core.invoke('set_active_source', { sourceId: id });
@@ -439,6 +461,20 @@ function updateUI(info) {
     }
 
     // --- Disk (multi-disk support) ---
+    // 存在缺磁盘名的模块且数据可用 → 若处于共享默认布局需先派生当前源副本（自动分配只落当前源）
+    if (info.disk_list && info.disk_list.length) {
+        if (!settings.panelSlots) syncPanelSlotsAlias();
+        var diskNeedFork = false;
+        for (var si0 = 0; si0 < 4 && !diskNeedFork; si0++) {
+            var mm0 = settings.panelSlots[si0].modules;
+            for (var mi0 = 0; mi0 < mm0.length; mi0++) {
+                if (mm0[mi0].split(':')[0] === 'disk-text' && mm0[mi0].indexOf(':') < 0) {
+                    diskNeedFork = true; break;
+                }
+            }
+        }
+        if (diskNeedFork) mutableLayout();
+    }
     // Iterate by slot+index to handle duplicate modules correctly
     for (var si = 0; si < 4; si++) {
         var sMods = settings.panelSlots[si].modules;
@@ -458,7 +494,11 @@ function updateUI(info) {
                     saveSettings();
                 }
                 var disk = info.disk_list.find(function(d) { return d.name === diskName; });
-                if (!disk) continue;
+                if (!disk) {
+                    var missEl = el.querySelector('[data-role="info"]');
+                    if (missEl) missEl.textContent = diskName + ' · 该设备不可用';
+                    continue;
+                }
                 var diskPct = disk.total > 0 ? (disk.used / disk.total * 100).toFixed(1) : '0';
                 var valEl = el.querySelector('[data-role="value"]');
                 if (valEl) valEl.textContent = fmtGB(disk.used) + ' / ' + fmtGB(disk.total) + ' GB';
