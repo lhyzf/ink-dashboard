@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "identifier": "com.inkdashboard.dashboard",
   "build": {
-    "beforeDevCommand": "python3 -m http.server 1420 --directory src",
+    "beforeDevCommand": "python3 dev-server.py 1420",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "",
     "frontendDist": "../src"
