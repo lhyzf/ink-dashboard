@@ -78,11 +78,16 @@ html, body {
     color: #333;
     letter-spacing: 1px;
 }
+.pv-balance-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
 .ds-balance {
-    font-size: 18px;
+    font-size: 14px;
     font-weight: 600;
     color: #555;
-    margin-left: 8px;
     white-space: nowrap;
 }
 .clock-ds-balance {

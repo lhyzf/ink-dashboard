@@ -451,6 +451,12 @@ function updateUI(info) {
             if (!el) continue;
             var diskName = moduleId.split(':')[1] || '';
             if (info.disk_list?.length) {
+                // If no disk name set, auto-assign first disk and persist
+                if (!diskName) {
+                    diskName = info.disk_list[0].name;
+                    settings.panelSlots[si].modules[mi] = 'disk-text:' + diskName;
+                    saveSettings();
+                }
                 var disk = info.disk_list.find(function(d) { return d.name === diskName; });
                 if (!disk) continue;
                 var diskPct = disk.total > 0 ? (disk.used / disk.total * 100).toFixed(1) : '0';
