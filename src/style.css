@@ -85,13 +85,10 @@ html, body {
     gap: 2px;
 }
 .ds-balance {
-    font-size: 14px;
+    font-size: 23px;
     font-weight: 600;
     color: #555;
     white-space: nowrap;
-}
-.clock-ds-balance {
-    font-size: 16px;
 }
 
 /* === Slot-0 (top-right, replaces old mem-disk-box) === */
