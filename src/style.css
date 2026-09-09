@@ -693,6 +693,64 @@ html, body {
 }
 .peak-item .remove-btn:hover { color: #e53935; }
 
+/* === 面板布局浮层 === */
+#layout-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 300;
+    display: none;
+}
+#layout-modal.open { display: block; }
+
+.modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.modal-card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 780px;
+    max-width: calc(100% - 80px);
+    max-height: calc(100% - 120px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    padding: 14px 20px 18px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eee;
+}
+.modal-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #333;
+    letter-spacing: 1px;
+}
+.modal-close {
+    cursor: pointer;
+    color: #999;
+    font-size: 20px;
+    line-height: 1;
+    padding: 0 4px;
+}
+.modal-close:hover { color: #333; }
+
+.modal-body .layout-wrap {
+    gap: 10px;
+}
+
 /* === Layout controls === */
 .layout-controls {
     display: flex;

@@ -71,6 +71,42 @@
         <!-- 切换动画层 -->
         <div id="transition-bar"></div>
 
+        <!-- 面板布局浮层（监控项等特定于当前数据源的设置） -->
+        <div id="layout-modal">
+            <div class="modal-backdrop" id="layout-modal-backdrop"></div>
+            <div class="modal-card">
+                <div class="modal-header">
+                    <span class="modal-title">面板布局 · <span id="layout-modal-source">本地</span></span>
+                    <span class="modal-close" id="layout-modal-close">×</span>
+                </div>
+                <div class="modal-body layout-wrap">
+                    <div class="layout-state-row" id="layout-state-row"></div>
+                    <div class="layout-controls">
+                    <div class="layout-slot" data-slot="0">
+                        <div class="slot-header"><span class="slot-label">槽1</span><span class="slot-mode-display">文字</span></div>
+                        <div class="slot-modules" id="slot-modules-0"></div>
+                        <div class="add-module-flow" id="add-module-flow-0"></div>
+                    </div>
+                    <div class="layout-slot" data-slot="1">
+                        <div class="slot-header"><span class="slot-label">槽2</span><select class="slot-mode-select" id="slot-mode-1"><option value="chart">图表</option><option value="text">文字</option></select></div>
+                        <div class="slot-modules" id="slot-modules-1"></div>
+                        <div class="add-module-flow" id="add-module-flow-1"></div>
+                    </div>
+                    <div class="layout-slot" data-slot="2">
+                        <div class="slot-header"><span class="slot-label">槽3</span><select class="slot-mode-select" id="slot-mode-2"><option value="chart">图表</option><option value="text">文字</option></select></div>
+                        <div class="slot-modules" id="slot-modules-2"></div>
+                        <div class="add-module-flow" id="add-module-flow-2"></div>
+                    </div>
+                    <div class="layout-slot" data-slot="3">
+                        <div class="slot-header"><span class="slot-label">槽4</span><select class="slot-mode-select" id="slot-mode-3"><option value="chart">图表</option><option value="text">文字</option></select></div>
+                        <div class="slot-modules" id="slot-modules-3"></div>
+                        <div class="add-module-flow" id="add-module-flow-3"></div>
+                    </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- 控制层（鼠标悬浮时显示） -->
         <div id="control-overlay">
             <div class="control-panel">
@@ -86,31 +122,7 @@
                 <div class="control-divider"></div>
                 <div class="control-section">
                     <div class="control-label">面板布局</div>
-                    <div class="layout-wrap">
-                        <div class="layout-state-row" id="layout-state-row"></div>
-                        <div class="layout-controls">
-                        <div class="layout-slot" data-slot="0">
-                            <div class="slot-header"><span class="slot-label">槽1</span><span class="slot-mode-display">文字</span></div>
-                            <div class="slot-modules" id="slot-modules-0"></div>
-                            <div class="add-module-flow" id="add-module-flow-0"></div>
-                        </div>
-                        <div class="layout-slot" data-slot="1">
-                            <div class="slot-header"><span class="slot-label">槽2</span><select class="slot-mode-select" id="slot-mode-1"><option value="chart">图表</option><option value="text">文字</option></select></div>
-                            <div class="slot-modules" id="slot-modules-1"></div>
-                            <div class="add-module-flow" id="add-module-flow-1"></div>
-                        </div>
-                        <div class="layout-slot" data-slot="2">
-                            <div class="slot-header"><span class="slot-label">槽3</span><select class="slot-mode-select" id="slot-mode-2"><option value="chart">图表</option><option value="text">文字</option></select></div>
-                            <div class="slot-modules" id="slot-modules-2"></div>
-                            <div class="add-module-flow" id="add-module-flow-2"></div>
-                        </div>
-                        <div class="layout-slot" data-slot="3">
-                            <div class="slot-header"><span class="slot-label">槽4</span><select class="slot-mode-select" id="slot-mode-3"><option value="chart">图表</option><option value="text">文字</option></select></div>
-                            <div class="slot-modules" id="slot-modules-3"></div>
-                            <div class="add-module-flow" id="add-module-flow-3"></div>
-                        </div>
-                        </div>
-                    </div>
+                    <button class="ctrl-btn" id="open-layout-modal-btn">配置监控项…</button>
                 </div>
                 <div class="control-divider"></div>
                 <div class="control-section">

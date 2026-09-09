@@ -85,8 +85,10 @@ ink-dashboard/
 抓取 DOM 结构与 Canvas 像素，用于确认重构没有改变 UI。
 
 ```bash
-export CHROME_PATH=/Users/lhyzf/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell
-export NODE_PATH=/Users/lhyzf/.workbuddy/binaries/node/workspace/node_modules
+# CHROME_PATH 指向 Playwright 缓存的 Chromium（headless shell 即可）
+# NODE_PATH 指向安装了 playwright-core 的 node_modules
+export CHROME_PATH=~/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell
+export NODE_PATH=/path/to/node_modules
 node tools/verify/capture.mjs tools/verify/after.json     # 抓当前快照
 node tools/verify/compare.mjs tools/verify/baseline.json tools/verify/after.json
 ```
@@ -98,5 +100,6 @@ node tools/verify/compare.mjs tools/verify/baseline.json tools/verify/after.json
 - 固定 1280×720 画布，CSS `transform: scale()` 整体缩放
 - 支持显示比例矫正（如 2:1 墨水屏投屏去拉伸）
 - 屏幕切换动画：黑白条纹 clip-path 划过，清除墨水屏残影
-- 控制层：鼠标靠近底部 80px 浮现
-- **每源面板布局**：设置按源（本地 / 各远程 IP）分别保存。默认共享一份模板，编辑某源时自动派生该源专属副本（copy-on-write），磁盘/网络接口选择互不干扰；某源配置的磁盘/接口在其设备上不可用时明确标出。控制面板「面板布局」区显示当前布局归属，可「设为所有源默认 / 恢复默认」
+- 控制层：鼠标靠近底部 80px 浮现；只保留全局设置（界面/默认/定时/动画/比例/密钥等），
+  面板布局（监控项）等特定于数据源的设置通过「配置监控项…」打开浮层设置
+- **每源面板布局**：设置按源（本地 / 各远程 IP）分别保存。默认共享一份模板，编辑某源时自动派生该源专属副本（copy-on-write），磁盘/网络接口选择互不干扰；某源配置的磁盘/接口在其设备上不可用时明确标出。浮层顶部显示当前布局归属，可「设为所有源默认 / 恢复默认」

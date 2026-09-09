@@ -486,6 +486,8 @@ export function renderSlotControls() {
 export function renderLayoutState() {
     const row = $('layout-state-row');
     if (!row) return;
+    const sourceTitle = $('layout-modal-source');
+    if (sourceTitle) sourceTitle.textContent = activeSourceName || '本地';
     row.innerHTML = '';
     const r = resolvedLayout(activeSourceId);
 
@@ -710,4 +712,25 @@ $('add-peak-btn').addEventListener('click', () => {
     settings.peakRanges.push({ start: '09:00', end: '12:00' });
     saveSettings();
     renderPeakRanges();
+});
+
+// === 面板布局浮层 ===
+// 监控项等特定于当前数据源的设置收进浮层，控制面板只保留全局设置
+function openLayoutModal() {
+    renderSlotControls(); // 打开时刷新，保证磁盘/接口列表与布局归属为最新
+    $('layout-modal').classList.add('open');
+}
+
+function closeLayoutModal() {
+    $('layout-modal').classList.remove('open');
+}
+
+$('open-layout-modal-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openLayoutModal();
+});
+$('layout-modal-close').addEventListener('click', closeLayoutModal);
+$('layout-modal-backdrop').addEventListener('click', closeLayoutModal);
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeLayoutModal();
 });

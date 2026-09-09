@@ -2,9 +2,8 @@
 // 抓取 DOM 结构 / 计算样式 / Canvas 像素摘要，用于改动前后对比，确保 UI 无变化。
 //
 // 用法：
-//   NODE_PATH=/Users/lhyzf/.workbuddy/binaries/node/workspace/node_modules \
-//     /Users/lhyzf/.workbuddy/binaries/node/versions/22.22.2-2/bin/node \
-//     tools/verify/capture.mjs <输出 json 路径>
+//   CHROME_PATH=<chromium 可执行文件> NODE_PATH=<playwright-core 所在 node_modules> \
+//     node tools/verify/capture.mjs <输出 json 路径>
 //
 import http from 'node:http';
 import fs from 'node:fs';
@@ -59,7 +58,7 @@ const FIXED_SETTINGS = {
     { start: '09:00', end: '12:00' },
     { start: '14:00', end: '18:00' },
   ],
-  deepseekApiKey: 'sk-test-key-000',
+  deepseekApiKey: 'placeholder-api-key',
   activeSourceId: '__local__',
   activeSourceName: '本地',
   layouts: {
@@ -278,6 +277,33 @@ snapshot.sourcePopup = sourcePopup;
 snapshot.settingsDirShown = await page.evaluate(
     () => document.getElementById('settings-dir-path')?.textContent || '',
 );
+// 打开面板布局浮层，验证监控项设置迁移后的内容
+// 控制层默认 pointer-events:none，需先触发 control-peek（等同鼠标靠近底部）
+await page.evaluate(() => document.getElementById('canvas').classList.add('control-peek'));
+await page.click('#open-layout-modal-btn');
+await page.waitForTimeout(200);
+const layoutModal = await page.evaluate(() => {
+    const m = document.getElementById('layout-modal');
+    return {
+        open: m.classList.contains('open'),
+        source: document.getElementById('layout-modal-source')?.textContent,
+        stateRow: document.getElementById('layout-state-row')?.textContent,
+        slots: [0, 1, 2, 3].map((i) => ({
+            items: document.querySelectorAll(`#slot-modules-${i} .slot-module-item`).length,
+            selects: Array.from(document.querySelectorAll(`#slot-modules-${i} select`))
+                .map((s) => s.options[s.selectedIndex]?.textContent || ''),
+        })),
+        controlPanelHasLayout: !!document.querySelector('.control-panel .layout-wrap'),
+    };
+});
+// 点击卡片外的遮罩区域关闭
+await page.click('#layout-modal-backdrop', { position: { x: 20, y: 20 } });
+await page.waitForTimeout(150);
+layoutModal.closedByBackdrop = !(await page.evaluate(() =>
+    document.getElementById('layout-modal').classList.contains('open')));
+
+snapshot.layoutModal = layoutModal;
+
 snapshot.consoleErrors = consoleErrors;
 snapshot.savedSettingsKeys = await page.evaluate(() => {
   try { return Object.keys(JSON.parse(window.__savedSettings || '{}')).sort(); }

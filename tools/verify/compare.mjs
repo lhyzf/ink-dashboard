@@ -7,12 +7,16 @@ const b = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
 
 // 这些是本次明确要求新增/调整的部分，差异属预期
 const EXPECTED = [
-    'controlPanel',     // 新增「设置文件」区块 + 磁盘装载点选择
+    'controlPanel',     // 新增「设置文件」区块 + 磁盘装载点选择 + 布局设置移入浮层
     'canvases',         // 数据/绘制细节
     'invokes',          // 新增 get_receiver_status / get_settings_dir_path 等
     'sourcePopup',      // 基线未采集
     'settingsDirShown', // 基线未采集
+    'layoutModal',      // 基线未采集
 ];
+
+// 控制条高度随其内容变化（布局编辑器移入浮层后变矮），属预期
+const ALLOWED_PREFIXES = ['styles.control-overlay'];
 
 // 磁盘信息行新增了装载点（本次明确要求），对比前先抹平这一处
 const MOUNT_RE = /(>[^<]+?) \(([^)]*)\) · /g;
@@ -34,11 +38,14 @@ for (const key of Object.keys(a)) {
     if (key === 'consoleErrors') continue;
     const out = [];
     walk(a[key], b[key], key, out);
-    const expected = EXPECTED.includes(key);
-    if (out.length) {
-        console.log(`\n### ${key} ${expected ? '(预期差异)' : '(!!! 非预期差异 !!!)'}`);
-        out.forEach((l) => console.log('  ' + l));
-        if (!expected) failed = true;
+    const real = out.filter((l) => !ALLOWED_PREFIXES.some((p) => l.startsWith(p)));
+    const allowed = out.length - real.length;
+    if (real.length) {
+        console.log(`\n### ${key} ${EXPECTED.includes(key) ? '(预期差异)' : '(!!! 非预期差异 !!!)'}`);
+        real.forEach((l) => console.log('  ' + l));
+        if (!EXPECTED.includes(key)) failed = true;
+    } else if (allowed) {
+        console.log(`### ${key} 一致（${allowed} 处已放行的预期差异）`);
     } else {
         console.log(`### ${key} 一致`);
     }
