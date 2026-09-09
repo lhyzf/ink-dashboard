@@ -274,18 +274,24 @@ await page.keyboard.press('Escape');
 await page.click('body', { position: { x: 5, y: 5 } });
 
 snapshot.sourcePopup = sourcePopup;
-snapshot.settingsDirShown = await page.evaluate(
-    () => document.getElementById('settings-dir-path')?.textContent || '',
+snapshot.settingsDirTooltip = await page.evaluate(
+    () => document.getElementById('open-settings-dir-btn')?.title || '',
 );
-// 打开面板布局浮层，验证监控项设置迁移后的内容
+
 // 控制层默认 pointer-events:none，需先触发 control-peek（等同鼠标靠近底部）
 await page.evaluate(() => document.getElementById('canvas').classList.add('control-peek'));
+
+// 面板布局浮层：监控项等特定于数据源的设置
 await page.click('#open-layout-modal-btn');
 await page.waitForTimeout(200);
 const layoutModal = await page.evaluate(() => {
     const m = document.getElementById('layout-modal');
+    const cs = getComputedStyle(m);
+    const r = m.getBoundingClientRect();
     return {
         open: m.classList.contains('open'),
+        coversViewport: cs.position === 'fixed' &&
+            r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1,
         source: document.getElementById('layout-modal-source')?.textContent,
         stateRow: document.getElementById('layout-state-row')?.textContent,
         slots: [0, 1, 2, 3].map((i) => ({
@@ -303,6 +309,36 @@ layoutModal.closedByBackdrop = !(await page.evaluate(() =>
     document.getElementById('layout-modal').classList.contains('open')));
 
 snapshot.layoutModal = layoutModal;
+
+// 模型设置浮层：DeepSeek API Key + 峰时时段
+// 上一步点击视口边缘可能触发 mouseleave，重新补上 control-peek
+await page.evaluate(() => document.getElementById('canvas').classList.add('control-peek'));
+await page.click('#open-model-modal-btn');
+await page.waitForTimeout(200);
+const modelModal = await page.evaluate(() => {
+    const m = document.getElementById('model-modal');
+    const cs = getComputedStyle(m);
+    const r = m.getBoundingClientRect();
+    return {
+        open: m.classList.contains('open'),
+        coversViewport: cs.position === 'fixed' &&
+            r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1,
+        hasApiKeyInput: !!document.querySelector('#model-modal #ds-api-key'),
+        apiKeyValue: document.getElementById('ds-api-key')?.value,
+        peakItems: document.querySelectorAll('#model-modal #peak-list .peak-item').length,
+        controlPanelHasApiKey: !!document.querySelector('.control-panel #ds-api-key'),
+        controlPanelHasPeak: !!document.querySelector('.control-panel #peak-list'),
+        controlPanelHasSettingsDir: !!document.querySelector('.control-panel #open-settings-dir-btn'),
+        controlPanelSections: Array.from(document.querySelectorAll('.control-panel .control-label'))
+            .map((el) => el.textContent),
+    };
+});
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
+modelModal.closedByEscape = !(await page.evaluate(() =>
+    document.getElementById('model-modal').classList.contains('open')));
+
+snapshot.modelModal = modelModal;
 
 snapshot.consoleErrors = consoleErrors;
 snapshot.savedSettingsKeys = await page.evaluate(() => {

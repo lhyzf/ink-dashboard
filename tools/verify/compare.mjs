@@ -7,12 +7,14 @@ const b = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
 
 // 这些是本次明确要求新增/调整的部分，差异属预期
 const EXPECTED = [
-    'controlPanel',     // 新增「设置文件」区块 + 磁盘装载点选择 + 布局设置移入浮层
+    'controlPanel',     // 布局/模型设置移入浮层，配置文件夹入口前置
     'canvases',         // 数据/绘制细节
     'invokes',          // 新增 get_receiver_status / get_settings_dir_path 等
     'sourcePopup',      // 基线未采集
     'settingsDirShown', // 基线未采集
+    'settingsDirTooltip', // 基线未采集
     'layoutModal',      // 基线未采集
+    'modelModal',       // 基线未采集
 ];
 
 // 控制条高度随其内容变化（布局编辑器移入浮层后变矮），属预期

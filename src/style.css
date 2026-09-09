@@ -693,14 +693,17 @@ html, body {
 }
 .peak-item .remove-btn:hover { color: #e53935; }
 
-/* === 面板布局浮层 === */
-#layout-modal {
-    position: absolute;
-    inset: 0;
-    z-index: 300;
+/* === 浮层（canvas 外，fixed 全屏，与 #flicker-overlay 同层级以完整覆盖） === */
+.app-modal {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9998;
     display: none;
 }
-#layout-modal.open { display: block; }
+.app-modal.open { display: block; }
 
 .modal-backdrop {
     position: absolute;
@@ -714,8 +717,8 @@ html, body {
     top: 50%;
     transform: translate(-50%, -50%);
     width: 780px;
-    max-width: calc(100% - 80px);
-    max-height: calc(100% - 120px);
+    max-width: calc(100vw - 60px);
+    max-height: calc(100vh - 60px);
     overflow: auto;
     background: #fff;
     border: 1px solid #e0e0e0;
@@ -723,6 +726,7 @@ html, body {
     padding: 14px 20px 18px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
 }
+.modal-card-narrow { width: 420px; }
 
 .modal-header {
     display: flex;
@@ -733,7 +737,7 @@ html, body {
     border-bottom: 1px solid #eee;
 }
 .modal-title {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: #333;
     letter-spacing: 1px;
@@ -749,6 +753,23 @@ html, body {
 
 .modal-body .layout-wrap {
     gap: 10px;
+}
+
+.modal-field-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    letter-spacing: 1px;
+    margin: 14px 0 6px;
+}
+.modal-field-label:first-child { margin-top: 0; }
+
+/* 界面区块：屏幕按钮与配置入口上下排列 */
+.screen-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
 }
 
 /* === Layout controls === */
@@ -885,14 +906,4 @@ html, body {
 .layout-state-btn {
     font-size: 10px;
     padding: 1px 8px;
-}
-
-/* === 设置文件位置 === */
-.settings-dir-path {
-    margin-top: 4px;
-    font-size: 10px;
-    color: #999;
-    line-height: 1.4;
-    word-break: break-all;
-    max-width: 220px;
 }

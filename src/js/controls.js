@@ -659,29 +659,49 @@ function renderScheduleList() {
     };
 }
 
-// === 设置文件 ===
+// === 浮层 ===
+// 面板布局（监控项）与模型设置（余额/峰谷）均为次要设置，收进全屏浮层，
+// 控制条只保留全局设置。浮层位于 canvas 外、fixed 全屏，与动画图层同层级。
+function bindModal(openBtnId, modalId, onOpen) {
+    const modal = $(modalId);
+    const close = () => modal.classList.remove('open');
+    $(openBtnId).addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (onOpen) onOpen();
+        modal.classList.add('open');
+    });
+    modal.querySelector('.modal-close').addEventListener('click', close);
+    modal.querySelector('.modal-backdrop').addEventListener('click', close);
+    return close;
+}
+
+const closeLayoutModal = bindModal('open-layout-modal-btn', 'layout-modal', renderSlotControls);
+const closeModelModal = bindModal('open-model-modal-btn', 'model-modal');
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeLayoutModal();
+        closeModelModal();
+    }
+});
+
+// 配置文件夹入口：固定在控制条最前（与屏幕按钮上下排列），路径放 tooltip
 function renderSettingsDir() {
     const btn = $('open-settings-dir-btn');
-    if (!btn) return;
-    if (!btn._bound) {
-        btn._bound = true;
-        btn.addEventListener('click', async () => {
-            if (!window.__TAURI__?.core) return;
-            try {
-                await window.__TAURI__.core.invoke('open_settings_dir');
-            } catch (e) {
-                console.warn('打开配置文件夹失败:', e);
-            }
-        });
-    }
-    const pathEl = $('settings-dir-path');
-    if (!pathEl || pathEl._loaded || !window.__TAURI__?.core) return;
-    pathEl._loaded = true;
+    if (!btn || btn._bound) return;
+    btn._bound = true;
+    btn.addEventListener('click', async () => {
+        if (!window.__TAURI__?.core) return;
+        try {
+            await window.__TAURI__.core.invoke('open_settings_dir');
+        } catch (e) {
+            console.warn('打开配置文件夹失败:', e);
+        }
+    });
+    if (!window.__TAURI__?.core) return;
     window.__TAURI__.core.invoke('get_settings_dir_path')
         .then((p) => {
-            if (typeof p !== 'string' || !p) return;
-            pathEl.textContent = p;
-            pathEl.title = p;
+            if (typeof p === 'string' && p) btn.title = '配置目录：' + p;
         })
         .catch(() => {});
 }
@@ -712,25 +732,4 @@ $('add-peak-btn').addEventListener('click', () => {
     settings.peakRanges.push({ start: '09:00', end: '12:00' });
     saveSettings();
     renderPeakRanges();
-});
-
-// === 面板布局浮层 ===
-// 监控项等特定于当前数据源的设置收进浮层，控制面板只保留全局设置
-function openLayoutModal() {
-    renderSlotControls(); // 打开时刷新，保证磁盘/接口列表与布局归属为最新
-    $('layout-modal').classList.add('open');
-}
-
-function closeLayoutModal() {
-    $('layout-modal').classList.remove('open');
-}
-
-$('open-layout-modal-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    openLayoutModal();
-});
-$('layout-modal-close').addEventListener('click', closeLayoutModal);
-$('layout-modal-backdrop').addEventListener('click', closeLayoutModal);
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeLayoutModal();
 });
