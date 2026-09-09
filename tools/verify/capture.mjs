@@ -329,6 +329,11 @@ const modelModal = await page.evaluate(() => {
         controlPanelHasApiKey: !!document.querySelector('.control-panel #ds-api-key'),
         controlPanelHasPeak: !!document.querySelector('.control-panel #peak-list'),
         controlPanelHasSettingsDir: !!document.querySelector('.control-panel #open-settings-dir-btn'),
+        settingsDirBelowScreenRow: (() => {
+            const btn = document.getElementById('open-settings-dir-btn')?.getBoundingClientRect();
+            const row = document.querySelector('.control-panel .screen-row')?.getBoundingClientRect();
+            return !!(btn && row && btn.top >= row.bottom - 1);
+        })(),
         controlPanelSections: Array.from(document.querySelectorAll('.control-panel .control-label'))
             .map((el) => el.textContent),
     };

@@ -764,12 +764,16 @@ html, body {
 }
 .modal-field-label:first-child { margin-top: 0; }
 
-/* 界面区块：屏幕按钮与配置入口上下排列 */
-.screen-stack {
-    display: flex;
+/* 界面区块：标签+屏幕按钮一行，配置入口整体垫在下方 */
+.control-section-stack {
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
+}
+.screen-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 /* === Layout controls === */
