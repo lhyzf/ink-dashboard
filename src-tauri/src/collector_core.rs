@@ -132,18 +132,19 @@ pub fn get_gpu_usage() -> f32 {
 
 impl CollectorState {
     pub fn new() -> Self {
+        let disks = Disks::new_with_refreshed_list();
+        let disk_name = disks
+            .iter()
+            .next()
+            .map(|d| d.name().to_str().unwrap_or("Unknown").to_string())
+            .unwrap_or_else(|| "No disk".to_string());
         Self {
             system: System::new_all(),
-            disks: Disks::new_with_refreshed_list(),
+            disks,
             networks: Networks::new_with_refreshed_list(),
             iface_names: get_iface_names(),
             gpu_model: get_gpu_info(),
-            disk_name: {
-                let disks = Disks::new_with_refreshed_list();
-                disks.iter().next()
-                    .map(|d| d.name().to_str().unwrap_or("Unknown").to_string())
-                    .unwrap_or_else(|| "No disk".to_string())
-            },
+            disk_name,
         }
     }
 
@@ -168,11 +169,11 @@ impl CollectorState {
         let mem_total = self.system.total_memory();
         let mem_used = self.system.used_memory();
 
-        // Build disk_list from all disks (deduplicated by name)
+        // 不去重：同一名称的磁盘可能对应多个装载点（如 macOS 的 "Macintosh HD"
+        // 同时挂载在 / 与 /System/Volumes/Data），交由前端用装载点区分
         let mut disk_list: Vec<DiskInfo> = Vec::new();
         for disk in self.disks.iter() {
             let name = disk.name().to_str().unwrap_or("Unknown").to_string();
-            if disk_list.iter().any(|d| d.name == name) { continue; }
             disk_list.push(DiskInfo {
                 name,
                 mount_point: disk.mount_point().to_str().unwrap_or("").to_string(),

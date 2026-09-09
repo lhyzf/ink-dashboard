@@ -162,6 +162,12 @@
                 </div>
                 <div class="control-divider"></div>
                 <div class="control-section">
+                    <div class="control-label">设置文件</div>
+                    <button class="ctrl-btn" id="open-settings-dir-btn" style="width:100%">打开配置文件夹</button>
+                    <div class="settings-dir-path" id="settings-dir-path"></div>
+                </div>
+                <div class="control-divider"></div>
+                <div class="control-section">
                     <div class="control-label">峰时时段</div>
                     <div class="peak-controls">
                         <div class="peak-list" id="peak-list"></div>
@@ -173,11 +179,6 @@
     </div>
     <!-- 黑白闪烁覆盖层（在 canvas 外，fixed 全屏） -->
     <div id="flicker-overlay"></div>
-    <script src="settings.js"></script>
-    <script src="charts.js"></script>
-    <script src="screens.js"></script>
-    <script src="modules.js"></script>
-    <script src="controls.js"></script>
-    <script src="main.js"></script>
+    <script type="module" src="js/main.js"></script>
 </body>
 </html>

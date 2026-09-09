@@ -26,7 +26,7 @@ fn main() {
 
     loop {
         let info = state.collect();
-        let mut payload = serde_json::json!({
+        let payload = serde_json::json!({
             "hostname": hostname,
             "info": info,
         });

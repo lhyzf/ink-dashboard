@@ -42,19 +42,30 @@ cargo tauri build
 
 ```
 ink-dashboard/
-├── src/                    # 前端（HTML/CSS/JS）
+├── src/                    # 前端（HTML/CSS/ES Module）
 │   ├── index.html
 │   ├── style.css
-│   └── main.js
+│   └── js/
+│       ├── main.js           启动入口：定时器、全屏、初始化流程
+│       ├── constants.js      屏幕/画布/模块元数据常量
+│       ├── state.js          全局可变状态（集中读写，含 setter）
+│       ├── format.js         格式化、时间计算、磁盘标识
+│       ├── dom.js            DOM 引用、弹出层、槽位容器定位
+│       ├── settings.js       每源布局、画布缩放、持久化
+│       ├── charts.js         Canvas 折线图
+│       ├── screens.js        时钟、峰谷、余额、切换动画
+│       ├── modules.js        模块构建、槽位渲染、数据源切换、数据渲染
+│       └── controls.js       控制面板
 ├── src-tauri/              # Rust 后端
 │   ├── Cargo.toml
 │   ├── tauri.conf.json     # Tauri 配置（窗口、前端路径、capabilities）
 │   ├── capabilities/       # 权限声明
 │   └── src/
-│       ├── main.rs         # Tauri 入口 + HTTP 接收器 + 设置持久化
-│       ├── lib.rs          # 同 main.rs（lib target）
+│       ├── main.rs         # Tauri 入口
+│       ├── lib.rs          # HTTP 接收器 + 设置持久化 + DeepSeek
 │       ├── collector_core.rs  # 本地系统信息采集（sysinfo）
 │       └── bin/collector.rs   # 独立采集端进程
+├── tools/verify/           # 无头浏览器验收脚本（见下）
 ├── README.md
 └── ink-dashboard.command   # macOS 启动脚本
 ```
@@ -64,7 +75,23 @@ ink-dashboard/
 - **展示端** (Tauri app): 内置 HTTP 接收器 (:8420)，按来源 IP 注册远程源
 - **采集端** (ink-collector): `ink-collector --target=IP:8420`，POST 推送系统信息
 - **本地采集**: 展示端同时采集本机数据
-- **设置持久化**: JSON 文件保存在 exe 同目录
+- **设置持久化**: JSON 保存在应用数据目录（macOS: `~/Library/Application Support/com.inkdashboard.dashboard/`），
+  控制面板「设置文件 → 打开配置文件夹」可直接打开；每次写入前把上一份改名为 `*.bak.json`，
+  始终保留两份，主文件损坏时自动回退备份
+
+## 验收
+
+`tools/verify/` 下有一套无头浏览器验收脚本：桩掉 Tauri 接口、冻结时间、喂入确定性数据，
+抓取 DOM 结构与 Canvas 像素，用于确认重构没有改变 UI。
+
+```bash
+export CHROME_PATH=/Users/lhyzf/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell
+export NODE_PATH=/Users/lhyzf/.workbuddy/binaries/node/workspace/node_modules
+node tools/verify/capture.mjs tools/verify/after.json     # 抓当前快照
+node tools/verify/compare.mjs tools/verify/baseline.json tools/verify/after.json
+```
+
+`baseline.json` 是改动前的基准，改动后重跑并对比即可。
 
 ## 关键设计
 
