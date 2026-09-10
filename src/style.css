@@ -228,6 +228,9 @@ html, body {
     font-size: 20px;
     font-weight: 700;
     line-height: 1.4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 .text-module .net-speed-display .label {
     font-size: 12px;
