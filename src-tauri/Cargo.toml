@@ -2,7 +2,8 @@
 name = "ink-dashboard"
 version = "1.0.0"
 description = "E-ink Dashboard for Mac"
-authors = ["you"]
+authors = ["lhyzf"]
+license = "MIT"
 edition = "2021"
 default-run = "ink-dashboard"
 
