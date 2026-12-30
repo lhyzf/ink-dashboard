@@ -1,9 +1,5 @@
-# Dependencies
-node_modules/
-
 # Rust build artifacts
-src-tauri/target/
-src-tauri/gen/
+/target/
 
 # OS files
 .DS_Store
@@ -28,10 +24,6 @@ build/
 
 # Logs
 *.log
-npm-debug.log*
-
-# Test artifacts
-src-tauri/src/test_system.rs
 
 # Local assistant workspace data
 .workbuddy/
