@@ -27,6 +27,10 @@ fn collector_posts_one_sample_and_waits_for_acknowledgement() {
     assert!(data.cpu_usage.iter().all(|v| v.is_finite()));
     assert!(data.memory_total > 0);
     assert!(data.memory_used <= data.memory_total);
+    assert_eq!(data.memory_free, data.memory_total - data.memory_used);
+    assert!(data.memory_pressure_percent.is_none_or(|v| v <= 100));
+    #[cfg(not(target_os = "macos"))]
+    assert!(data.memory_pressure.is_none() && data.memory_pressure_percent.is_none());
     assert!(data.disk_list.iter().all(|disk| disk.used <= disk.total));
     assert!((0.0..=100.0).contains(&data.gpu_usage));
     println!(

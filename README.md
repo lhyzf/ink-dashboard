@@ -97,6 +97,8 @@ open -n "./Ink Dashboard.app" --args --device=Desk --setup --no-receiver
 | 键盘导航 | `Tab` / `Shift+Tab` 选择，`Enter` 确认，`Esc` 返回 |
 
 - 槽位可显示单项图表或多项文字，支持 CPU、GPU、内存、磁盘、网络。图表保留最近 60 次采样，网络上下行各自按流量调整刻度。缺失读数显示为「—」。
+- macOS 的已用内存采用 [Stats 的计算方式](https://github.com/exelban/stats/blob/master/Modules/RAM/readers.swift)，扣除可清除内存和文件缓存，计入压缩后实际占用的物理内存。读数可能与活动监视器的总数有差异。
+- 使用 macOS 数据源时，「内存」项会同时显示系统报告的压力等级（正常、警告、危急）和可用时的压力百分比。大号百分比、进度条和曲线仍表示内存使用率。局域网采集需同步更新 Mac 上的 `ink-collector`，旧采集端或系统未提供的压力读数会自动隐藏。
 - 可以指定网卡或磁盘。修改布局只影响当前数据源。「设为共享默认」将当前布局提供给使用默认布局的设备，「恢复默认」丢弃当前设备的独立布局。
 - 「定时」支持跨午夜，重叠时按列表顺序使用第一条匹配规则。其余时间使用默认界面。「峰谷与余额」中的峰时仅在周一至周五生效。
 - 本机约每秒采样一次，仪表盘刷新间隔可设为 1 至 60 秒。时钟可选择分钟或秒。
@@ -136,7 +138,7 @@ cargo build -p ink-collector --release --locked
 
 在 [Actions → Desktop release](https://github.com/lhyzf/ink-dashboard/actions/workflows/release.yml) 选择 **Run workflow**，选定分支后运行。三个平台并行测试和打包，成功的 ZIP 可在本次运行的 **Artifacts** 中下载，保留 7 天。手动运行不创建 Release，普通分支推送不触发构建。
 
-正式发布时，在包含工作流的版本提交上新建并推送 `v主版本.次版本.修订号` 标签。标签需与工作区版本一致，例如 `v0.2.0`。三个平台全部通过且标签仍指向本次构建的提交时，工作流才会自动发布 GitHub Release，附上三个 ZIP 和 `SHA256SUMS.txt`。
+正式发布时，在包含工作流的版本提交上新建并推送 `v主版本.次版本.修订号` 标签。标签需与工作区版本一致，例如 `v0.2.1`。三个平台全部通过且标签仍指向本次构建的提交时，工作流才会自动发布 GitHub Release，附上三个 ZIP 和 `SHA256SUMS.txt`。
 
 ### 本地打包
 

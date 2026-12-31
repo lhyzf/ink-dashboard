@@ -75,6 +75,11 @@ fn heading(page: &mut Sheet, area: Rect, kind: Kind, size: f32) {
     );
 }
 
+fn heading_with_note(page: &mut Sheet, area: Rect, kind: Kind, size: f32, note: &str) {
+    heading(page, area.col(0., 119.), kind, size);
+    page.label(area.col(122., area.w - 122.), note, 19., Medium, Right);
+}
+
 fn percentage(reading: &Reading) -> String {
     reading
         .value
@@ -95,12 +100,16 @@ fn compact(page: &mut Sheet, area: Rect, kind: Kind, reading: &Reading, pinned: 
     } else {
         &reading.device
     };
-    if pinned && !device.is_empty() {
+    let subtitle = reading
+        .pressure
+        .as_deref()
+        .or_else(|| (pinned && !device.is_empty()).then_some(device.as_str()));
+    if let Some(subtitle) = subtitle {
         let title = area.col(0., title_w - 5.);
         heading(page, title.row(top - 8., height * 0.75), kind, size);
         page.label(
             title.row(top + height * 0.65, height * 0.50),
-            device,
+            subtitle,
             17.,
             Medium,
             Left,
@@ -148,7 +157,13 @@ fn bar(page: &mut Sheet, area: Rect, percent: Option<f32>) {
 fn expanded(page: &mut Sheet, area: Rect, kind: Kind, reading: &Reading) {
     let h = area.h.min(305.);
     let area = area.row((area.h - h) / 2., h);
-    heading(page, area.row(0., h * 0.19), kind, 27.);
+    heading_with_note(
+        page,
+        area.row(0., h * 0.19),
+        kind,
+        27.,
+        reading.pressure.as_deref().unwrap_or_default(),
+    );
     if let Some((down, up)) = &reading.network {
         speeds(page, area.row(h * 0.215, h * 0.54), down, up, 40.);
     } else {
@@ -187,17 +202,13 @@ fn chart(page: &mut Sheet, area: Rect, kind: Kind, reading: &Reading, offset: f3
     let narrow = area.w < 340. || area.h < 245.;
     let font = if narrow { 22. } else { 26. };
     let head_h = (area.h * 0.14).clamp(30., 43.);
-    let header = area.row(0., head_h);
-    heading(page, header.col(0., 119.), kind, font);
-    if !reading.device.is_empty() {
-        page.label(
-            header.col(122., header.w - 122.),
-            &reading.device,
-            19.,
-            Medium,
-            Right,
-        );
-    }
+    heading_with_note(
+        page,
+        area.row(0., head_h),
+        kind,
+        font,
+        reading.pressure.as_deref().unwrap_or(&reading.device),
+    );
     let number_h = (area.h * 0.33).min(108.);
     let number = area.row(head_h, number_h);
     if let Some((down, up)) = &reading.network

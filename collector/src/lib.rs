@@ -4,6 +4,8 @@ use std::time::Instant;
 use sysinfo::{Disks, Networks, System};
 
 mod gpu;
+mod memory;
+pub use memory::MemoryPressure;
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
 pub struct NetInterface {
@@ -29,6 +31,10 @@ pub struct SystemInfo {
     pub memory_total: u64,
     pub memory_used: u64,
     pub memory_free: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_pressure: Option<MemoryPressure>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_pressure_percent: Option<u8>,
     pub disk_total: u64,
     pub disk_used: u64,
     pub disk_name: String,
@@ -138,7 +144,7 @@ impl CollectorState {
     /// Call after a warm-up interval so CPU and network deltas are meaningful.
     pub fn collect(&mut self) -> SystemInfo {
         self.system.refresh_cpu_usage();
-        self.system.refresh_memory();
+        let memory = memory::collect(&mut self.system);
         self.networks.refresh(true);
         let now = Instant::now();
         let elapsed = now.duration_since(self.last_sample).as_secs_f64();
@@ -146,8 +152,6 @@ impl CollectorState {
         self.disks.refresh(true);
 
         let cpus = self.system.cpus();
-        let mem_total = self.system.total_memory();
-        let mem_used = self.system.used_memory();
         let disk_list: Vec<_> = self
             .disks
             .iter()
@@ -180,9 +184,11 @@ impl CollectorState {
                 .map(|cpu| cpu.brand().trim().to_string())
                 .unwrap_or_default(),
             cpu_cores: cpus.len(),
-            memory_total: mem_total,
-            memory_used: mem_used,
-            memory_free: mem_total.saturating_sub(mem_used),
+            memory_total: memory.total,
+            memory_used: memory.used,
+            memory_free: memory.total.saturating_sub(memory.used),
+            memory_pressure: memory.pressure,
+            memory_pressure_percent: memory.pressure_percent,
             disk_total: first.map_or(0, |d| d.total),
             disk_used: first.map_or(0, |d| d.used),
             disk_name: first.map(|d| d.name.clone()).unwrap_or_default(),
@@ -207,11 +213,15 @@ mod tests {
     }
 
     #[test]
-    fn accepts_legacy_push_without_disk_list_or_gpu_flag() {
+    fn accepts_legacy_push_without_disk_list_gpu_flag_or_memory_pressure() {
         let mut value = serde_json::to_value(SystemInfo::default()).unwrap();
+        assert!(value.get("memory_pressure").is_none());
+        assert!(value.get("memory_pressure_percent").is_none());
         value.as_object_mut().unwrap().remove("disk_list");
         let info: SystemInfo = serde_json::from_value(value).unwrap();
         assert!(info.disk_list.is_empty());
         assert_eq!(info.gpu_available, None);
+        assert_eq!(info.memory_pressure, None);
+        assert_eq!(info.memory_pressure_percent, None);
     }
 }

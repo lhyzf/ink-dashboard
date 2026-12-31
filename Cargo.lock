@@ -2785,9 +2785,11 @@ dependencies = [
 
 [[package]]
 name = "ink-collector"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "hostname",
+ "libc",
+ "mach2",
  "serde",
  "serde_json",
  "sysinfo 0.33.1",
@@ -2797,7 +2799,7 @@ dependencies = [
 
 [[package]]
 name = "ink-dashboard"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "dirs",

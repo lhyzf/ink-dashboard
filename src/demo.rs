@@ -1,6 +1,6 @@
 use crate::metrics::{History, POINTS};
 use chrono::{NaiveDate, NaiveDateTime};
-use ink_collector::{DiskInfo, NetInterface, SystemInfo};
+use ink_collector::{DiskInfo, MemoryPressure, NetInterface, SystemInfo};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -37,6 +37,8 @@ pub fn history() -> History {
             gpu_available: Some(true),
             memory_total: 32 * GIB,
             memory_used: 14 * GIB + GIB * 4 / 10,
+            memory_pressure: Some(MemoryPressure::Normal),
+            memory_pressure_percent: Some(32),
             disk_list: vec![
                 DiskInfo {
                     name: "Macintosh HD".into(),

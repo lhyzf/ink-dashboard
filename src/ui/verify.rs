@@ -202,6 +202,12 @@ pub(crate) async fn run(handle: WindowHandle<Dashboard>, cx: &mut AsyncApp, dir:
     ui.click(|a| matches!(a, Action::Panel(Panel::Metric(Some(0)))));
     ui.capture("metrics");
     ui.click(|a| matches!(a, Action::Change(Change::Kind(Some(0), Kind::Memory))));
+    ui.click(|a| matches!(a, Action::Close));
+    ui.capture("memory-chart");
+    ui.click(|a| matches!(a, Action::EditSlot(3)));
+    ui.click(|a| matches!(a, Action::Change(Change::Chart(false))));
+    ui.click(|a| matches!(a, Action::Close));
+    ui.capture("memory-text");
     ui.panel(Panel::Sources, "sources");
     ui.click(|a| matches!(a,Action::Source(id,_) if id=="192.0.2.12"));
     ui.inspect(|v| {

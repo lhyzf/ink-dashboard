@@ -72,7 +72,7 @@ fn handle(mut request: Request, sources: &Sources) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ink_collector::SystemInfo;
+    use ink_collector::{MemoryPressure, SystemInfo};
     use std::time::Duration;
 
     #[test]
@@ -82,7 +82,7 @@ mod tests {
         let base = format!("http://{}", server.server_addr());
         let book = sources.clone();
         let worker = thread::spawn(move || {
-            for _ in 0..4 {
+            for _ in 0..5 {
                 handle(
                     server
                         .recv_timeout(Duration::from_secs(5))
@@ -96,12 +96,18 @@ mod tests {
             .timeout(Duration::from_secs(5))
             .build();
         let url = format!("{base}/api/push");
-        let body = PushPayload {
+        let mut body = PushPayload {
             hostname: Some("Sketchbook".into()),
             info: SystemInfo::default(),
         };
         assert_eq!(client.post(&url).send_json(&body).unwrap().status(), 200);
         assert_eq!(sources.get("127.0.0.1").unwrap().name, "Sketchbook");
+        body.info.memory_pressure = Some(MemoryPressure::Warning);
+        body.info.memory_pressure_percent = Some(62);
+        assert_eq!(client.post(&url).send_json(&body).unwrap().status(), 200);
+        let info = sources.get("127.0.0.1").unwrap().info;
+        assert_eq!(info.memory_pressure, Some(MemoryPressure::Warning));
+        assert_eq!(info.memory_pressure_percent, Some(62));
         let list: serde_json::Value = client
             .get(&format!("{base}/api/sources"))
             .call()

@@ -1,5 +1,5 @@
 use crate::config::{Kind, Module};
-use ink_collector::{DiskInfo, NetInterface, SystemInfo};
+use ink_collector::{DiskInfo, MemoryPressure, NetInterface, SystemInfo};
 use std::{collections::VecDeque, sync::Arc, time::Instant};
 
 pub const POINTS: usize = 60;
@@ -107,7 +107,10 @@ impl History {
                     info.gpu_model.clone()
                 }
             }
-            Kind::Memory => capacity(info.memory_used, info.memory_total),
+            Kind::Memory => {
+                result.pressure = memory_pressure(info);
+                capacity(info.memory_used, info.memory_total)
+            }
             Kind::Disk => {
                 if let Some(disk) = find_disk(&info.disk_list, &target) {
                     result.device = disk_label(disk);
@@ -144,10 +147,25 @@ impl History {
 pub struct Reading {
     pub value: Option<f32>,
     pub detail: String,
+    pub pressure: Option<String>,
     pub device: String,
     pub network: Option<(String, String)>,
     pub series: Vec<Option<f32>>,
     pub upload: Vec<Option<f32>>,
+}
+
+fn memory_pressure(info: &SystemInfo) -> Option<String> {
+    let level = info.memory_pressure.map(|pressure| match pressure {
+        MemoryPressure::Normal => "正常",
+        MemoryPressure::Warning => "警告",
+        MemoryPressure::Critical => "危急",
+    });
+    match (level, info.memory_pressure_percent.filter(|&p| p <= 100)) {
+        (Some(level), Some(p)) => Some(format!("压力 {p}% {level}")),
+        (Some(level), None) => Some(format!("压力{level}")),
+        (None, Some(p)) => Some(format!("压力 {p}%")),
+        (None, None) => None,
+    }
 }
 
 fn unavailable(target: &str) -> String {
@@ -262,6 +280,50 @@ pub fn rate(bytes: u64) -> String {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn memory_pressure_is_an_optional_label_and_never_changes_the_usage_chart() {
+        let mut history = History::default();
+        let start = Instant::now();
+        for (i, (level, percent, label)) in [
+            (
+                Some(MemoryPressure::Warning),
+                Some(62),
+                Some("压力 62% 警告"),
+            ),
+            (Some(MemoryPressure::Critical), None, Some("压力危急")),
+            (None, Some(0), Some("压力 0%")),
+            (Some(MemoryPressure::Normal), Some(101), Some("压力正常")),
+            (None, None, None),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let sample = SystemInfo {
+                memory_total: 16 << 30,
+                memory_used: 12 << 30,
+                memory_pressure: level,
+                memory_pressure_percent: percent,
+                ..Default::default()
+            };
+            history.update(start + Duration::from_secs(i as u64), Arc::new(sample));
+            for chart in [false, true] {
+                let reading = history.read(&Module::new(Kind::Memory, chart));
+                assert_eq!(reading.pressure.as_deref(), label);
+                assert_eq!(reading.value, Some(75.));
+                assert_eq!(reading.detail, "12.0 / 16 GiB");
+                if chart {
+                    assert_eq!(reading.series, vec![Some(75.); i + 1]);
+                }
+            }
+            assert!(
+                history
+                    .read(&Module::new(Kind::Cpu, false))
+                    .pressure
+                    .is_none()
+            );
+        }
+    }
 
     #[test]
     fn duplicate_volumes_and_missing_devices_do_not_alias() {
