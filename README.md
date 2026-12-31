@@ -136,7 +136,7 @@ cargo build -p ink-collector --release --locked
 
 在 [Actions → Desktop release](https://github.com/lhyzf/ink-dashboard/actions/workflows/release.yml) 选择 **Run workflow**，选定分支后运行。三个平台并行测试和打包，成功的 ZIP 可在本次运行的 **Artifacts** 中下载，保留 7 天。手动运行不创建 Release，普通分支推送不触发构建。
 
-正式发布时，在包含工作流的版本提交上新建并推送 `v主版本.次版本.修订号` 标签。标签需与工作区版本一致，例如 `v2.0.0`。三个平台全部通过且标签仍指向本次构建的提交时，工作流才会自动发布 GitHub Release，附上三个 ZIP 和 `SHA256SUMS.txt`。
+正式发布时，在包含工作流的版本提交上新建并推送 `v主版本.次版本.修订号` 标签。标签需与工作区版本一致，例如 `v0.2.0`。三个平台全部通过且标签仍指向本次构建的提交时，工作流才会自动发布 GitHub Release，附上三个 ZIP 和 `SHA256SUMS.txt`。
 
 ### 本地打包
 
@@ -147,6 +147,8 @@ cargo build -p ink-collector --release --locked
 ./tools/package.ps1 -Platform Windows-ARM64
 ./tools/package.ps1 -Platform macOS-ARM64
 ```
+
+每个 ZIP 在根目录保留项目的 `LICENSE`，第三方许可集中在 `THIRD-PARTY-NOTICES.txt`。清单按目标平台列出主程序和采集端的常规依赖，保留版本、作者、版权声明和对应版本的源码下载地址。相同正文通过编号共用，重新分发时请保留这两个文件。
 
 ### 验证
 
@@ -160,6 +162,8 @@ cargo run --locked --features snapshot -- --verify-ui=target/verify
 最后一条需具备可用的原生图形环境。它在隐藏 GPUI 窗口中模拟点击和键盘输入，检查首次引导、脚本导出回读、灰阶和纯黑白信号、关闭清屏时的画面一致性、移动条纹与全屏黑白覆盖范围、点对点边距、校准方框与线宽，并将模拟面板与原生分辨率下的图像逐像素对比。加 `--release` 可以测量优化版本的图表场景构建耗时，统计中不包含 GPU 呈现和投屏传输。也可用 `--snapshot=target/sample.png --size=1920x1080 --ratio=1800x900 --weight=350 --seconds` 导出单张演示信号。验证版本的截图尺寸使用物理像素。
 
 PowerShell 7 下运行 `./tools/check-dependencies.ps1` 可以检查各平台锁定依赖的来源、AGPL 许可证声明和 GPUI 仓库字段。依赖缓存完整时，检查和打包命令均可加 `-Offline`。
+
+仅用于构建、测试或过程宏的依赖仍参与检查，不列入分发清单。升级依赖时，若发布的 crate 缺少许可文件，打包会停止并指出包名和版本。请核对对应版本的上游许可和版权声明，再更新 [补充声明](tools/notices/supplements.psd1)。
 
 ## 许可证
 

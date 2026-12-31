@@ -20,7 +20,7 @@ $mac = $Platform -eq 'macOS-ARM64'
 if ($mac -and !$IsMacOS) { throw 'The Apple Silicon package requires macOS and Xcode.' }
 
 $metadata = & "$PSScriptRoot/check-dependencies.ps1" -Target $target -Offline:$Offline -PassThru
-$arguments = @('--manifest-path', (Join-Path $project 'Cargo.toml'), '--workspace', '--locked', '--release', '--target', $target)
+$arguments = @('--manifest-path', (Join-Path $project 'Cargo.toml'), '--workspace', '--locked', '--target', $target)
 if ($Offline) { $arguments += '--offline' }
 if (!$mac) {
     # Link the Visual C++ runtime into the portable binaries. Keep host build tools unchanged.
@@ -32,11 +32,16 @@ $oldTarget = $env:MACOSX_DEPLOYMENT_TARGET
 try {
     if ($mac) { $env:MACOSX_DEPLOYMENT_TARGET = $minimumMacOS }
     if ($RunTests) {
-        cargo test @arguments
+        cargo test --release @arguments
         if ($LASTEXITCODE -ne 0) { throw "Tests failed for $target" }
     }
-    cargo build @arguments
+    cargo build --release @arguments
     if ($LASTEXITCODE -ne 0) { throw "Build failed for $target" }
+
+    # The full graph is checked above. Distribute notices for both programs'
+    # normal dependencies, omitting build-only tools, tests and proc macros.
+    $tree = cargo tree @arguments --edges normal,no-proc-macro --prefix none --format '{p}'
+    if ($LASTEXITCODE -ne 0) { throw "Could not list release dependencies for $target" }
 } finally {
     if ($mac) { $env:MACOSX_DEPLOYMENT_TARGET = $oldTarget }
 }
@@ -53,25 +58,8 @@ try {
         [IO.File]::Copy((Join-Path $project $name), (Join-Path $stage $name))
     }
 
-    # Include notices and declared license identifiers, even if the crate omits the text files.
-    $credits = [Text.StringBuilder]::new()
-    [void] $credits.AppendLine("Cargo dependencies for $target, including build and test dependencies.")
-    foreach ($crate in $metadata.packages) {
-        if (!$crate.source) { continue }
-        $id = "$($crate.name)-$($crate.version)"
-        [void] $credits.AppendLine().AppendLine("$id    $($crate.license)")
-        [void] $credits.AppendLine("https://crates.io/crates/$($crate.name)/$($crate.version)")
-        if ($crate.repository) { [void] $credits.AppendLine($crate.repository) }
-        if ($crate.authors) { [void] $credits.AppendLine($crate.authors -join ', ') }
-        $folder = Split-Path -Parent $crate.manifest_path
-        foreach ($notice in Get-ChildItem -LiteralPath $folder -File) {
-            if ($notice.Name -match '^(LICEN[CS]E|COPYING|NOTICE|UNLICENSE|COPYRIGHT)([_.-]|$)') {
-                $dest = [IO.Directory]::CreateDirectory((Join-Path $stage 'licenses' $id))
-                [IO.File]::Copy($notice.FullName, (Join-Path $dest.FullName $notice.Name))
-            }
-        }
-    }
-    [IO.File]::WriteAllText((Join-Path $stage 'THIRD-PARTY.txt'), $credits.ToString())
+    $notices = 'THIRD-PARTY-NOTICES.txt'
+    & "$PSScriptRoot/write-notices.ps1" -Packages $metadata.packages -Tree $tree -Path (Join-Path $stage $notices)
 
     if ($mac) {
         $app = $metadata.packages | Where-Object { $_.name -eq 'ink-dashboard' -and !$_.source }
@@ -81,6 +69,18 @@ try {
             [IO.File]::Copy((Join-Path $output $exe), (Join-Path $stage $exe))
         }
         [IO.Compression.ZipFile]::CreateFromDirectory($stage, $archive)
+    }
+    # Check manual builds before publishing or replacing an existing package.
+    $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+    try {
+        foreach ($name in 'LICENSE', $notices) {
+            if (!$zip.GetEntry($name).Length) { throw "Missing or empty $name in $Platform archive" }
+        }
+        if ($zip.Entries.FullName -match '^(licenses/|THIRD-PARTY\.txt$)') {
+            throw "Unexpected legacy notice files in $Platform archive"
+        }
+    } finally {
+        $zip.Dispose()
     }
     [IO.File]::Move($archive, $file, $true)
 } finally {

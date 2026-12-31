@@ -109,7 +109,7 @@ jobs:
           files=(Ink-Dashboard-Windows-x64.zip Ink-Dashboard-Windows-ARM64.zip Ink-Dashboard-macOS-ARM64.zip)
           for file in "${files[@]}"; do
             unzip -tqq "$file"
-            unzip -tqq "$file" README.md LICENSE THIRD-PARTY.txt
+            unzip -tqq "$file" README.md LICENSE THIRD-PARTY-NOTICES.txt
           done
           for file in Ink-Dashboard-Windows-{x64,ARM64}.zip; do
             unzip -tqq "$file" ink-dashboard.exe ink-collector.exe
