@@ -4,7 +4,17 @@
 
 ## 第一次使用
 
-解压 Windows 便携包，运行 `ink-dashboard.exe`。把窗口移到要使用的屏幕上，按 `F11` 全屏，在实际设备上完成校准。多屏环境也可用 `--secondary --fullscreen` 直接在第一块副屏全屏启动。
+在[发行版](https://github.com/lhyzf/ink-dashboard/releases)中选择与系统和处理器匹配的 ZIP，完整解压后启动。
+
+| 系统 | 下载文件 | 启动程序 |
+| --- | --- | --- |
+| Windows x64 | `Ink-Dashboard-Windows-x64.zip` | `ink-dashboard.exe` |
+| Windows ARM64 | `Ink-Dashboard-Windows-ARM64.zip` | `ink-dashboard.exe` |
+| macOS Apple Silicon | `Ink-Dashboard-macOS-ARM64.zip` | `Ink Dashboard.app` |
+
+macOS 包使用本地临时签名（ad hoc），尚未使用 Developer ID 签名或经过 Apple 公证，系统可能阻止首次打开。独立采集端 `ink-collector` 位于应用包旁边。
+
+把窗口移到要使用的屏幕上，按 `F11` 或界面的全屏按钮，在实际设备上完成校准。多屏环境也可用 `--secondary --fullscreen` 直接在第一块副屏全屏启动。
 
 首次运行及旧配置升级后先进入校准。向导使用离线数据实时绘制预览，保存或选择「稍后」才启动采集与接收器。试选不会写入磁盘，按 `Esc` 取消会恢复原参数。跳过首次校准后，下次仍会提示。已保存的设备可按 `G` 重新校准，也可在启动时附加 `--setup`。
 
@@ -30,10 +40,16 @@
 
 ### 保存设备配置与导出启动脚本
 
-直接启动程序会读取默认显示配置。**如果之前通过脚本启动，请沿用旧脚本中 `--device` 的值来读取原来的校准结果。** 要为多块屏幕分别保存设置，可在 PowerShell 中为每块屏幕指定一个配置名。
+直接启动程序会读取默认显示配置。**如果之前通过脚本启动，请沿用旧脚本中 `--device` 的值来读取原来的校准结果。** 要为多块屏幕分别保存设置，可在解压目录中为每块屏幕指定一个配置名。
 
 ```powershell
+# Windows
 .\ink-dashboard.exe --device=Desk --setup --no-receiver
+```
+
+```sh
+# macOS
+open -n "./Ink Dashboard.app" --args --device=Desk --setup --no-receiver
 ```
 
 - `--device` 指定显示配置名，可用 1～48 个英文字母、数字、连字符或下划线。各显示配置分别保存校准结果，共用布局、数据源、定时规则和账户。
@@ -114,7 +130,23 @@ cargo build --workspace --release --locked
 cargo build -p ink-collector --release --locked
 ```
 
-默认构建产物在 `target/release/`。独立采集端不依赖 GPUI。Windows 可用 PowerShell 7 执行 `./tools/package-windows.ps1` 生成本机架构的便携包，或在已安装相应 Rust 和 MSVC 目标时指定 `-Architecture x64` 或 `-Architecture ARM64`。打包脚本使用静态 C 运行库，输出目录为 `dist/`。
+默认构建产物在 `target/release/`。独立采集端不依赖 GPUI。
+
+### 云端打包与发布
+
+在 [Actions → Desktop release](https://github.com/lhyzf/ink-dashboard/actions/workflows/release.yml) 选择 **Run workflow**，选定分支后运行。三个平台并行测试和打包，成功的 ZIP 可在本次运行的 **Artifacts** 中下载，保留 7 天。手动运行不创建 Release，普通分支推送不触发构建。
+
+正式发布时，在包含工作流的版本提交上新建并推送 `v主版本.次版本.修订号` 标签。标签需与工作区版本一致，例如 `v2.0.0`。三个平台全部通过且标签仍指向本次构建的提交时，工作流才会自动发布 GitHub Release，附上三个 ZIP 和 `SHA256SUMS.txt`。
+
+### 本地打包
+
+使用 PowerShell 7 在对应系统上执行一条命令，输出目录为 `dist/`。加 `-RunTests` 可先运行与云端相同的发布测试。Windows 包使用静态 C 运行库，仍可用 `./tools/package-windows.ps1` 打包本机架构。macOS 需要 Apple Silicon、Xcode 和 Metal 编译工具。
+
+```powershell
+./tools/package.ps1 -Platform Windows-x64
+./tools/package.ps1 -Platform Windows-ARM64
+./tools/package.ps1 -Platform macOS-ARM64
+```
 
 ### 验证
 
@@ -127,7 +159,7 @@ cargo run --locked --features snapshot -- --verify-ui=target/verify
 
 最后一条需具备可用的原生图形环境。它在隐藏 GPUI 窗口中模拟点击和键盘输入，检查首次引导、脚本导出回读、灰阶和纯黑白信号、关闭清屏时的画面一致性、移动条纹与全屏黑白覆盖范围、点对点边距、校准方框与线宽，并将模拟面板与原生分辨率下的图像逐像素对比。加 `--release` 可以测量优化版本的图表场景构建耗时，统计中不包含 GPU 呈现和投屏传输。也可用 `--snapshot=target/sample.png --size=1920x1080 --ratio=1800x900 --weight=350 --seconds` 导出单张演示信号。验证版本的截图尺寸使用物理像素。
 
-PowerShell 7 下运行 `./tools/check-dependencies.ps1` 可以检查各平台锁定依赖的来源、AGPL 许可证声明和 GPUI 仓库字段。两个 PowerShell 脚本均可在依赖缓存完整时加 `-Offline`。
+PowerShell 7 下运行 `./tools/check-dependencies.ps1` 可以检查各平台锁定依赖的来源、AGPL 许可证声明和 GPUI 仓库字段。依赖缓存完整时，检查和打包命令均可加 `-Offline`。
 
 ## 许可证
 

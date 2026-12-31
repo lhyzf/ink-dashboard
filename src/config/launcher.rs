@@ -118,13 +118,7 @@ impl SettingsFile {
             ),
         );
         #[cfg(not(windows))]
-        let (ext, script) = (
-            "sh",
-            format!(
-                "#!/bin/sh\napp=\"$(dirname \"$0\")/ink-dashboard\"\n[ -x \"$app\" ] || app='{}'\nexec \"$app\" {args}\n",
-                exe.replace('\'', "'\\''")
-            ),
-        );
+        let (ext, script) = ("sh", shell_launcher(exe, &args));
         let dir = self.directory().join("scripts");
         fs::create_dir_all(&dir)?;
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
@@ -154,10 +148,49 @@ impl SettingsFile {
     }
 }
 
+#[cfg(not(windows))]
+fn shell_launcher(exe: &str, args: &str) -> String {
+    let mut script = String::from("#!/bin/sh\ndir=$(dirname \"$0\")\napp=\"$dir/ink-dashboard\"\n");
+    #[cfg(target_os = "macos")]
+    script.push_str(
+        "[ -x \"$app\" ] || app=\"$dir/Ink Dashboard.app/Contents/MacOS/ink-dashboard\"\n",
+    );
+    script.push_str(&format!(
+        "[ -x \"$app\" ] || app='{}'\nexec \"$app\" {args}\n",
+        exe.replace('\'', "'\\''")
+    ));
+    script
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::cli::Options;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn launcher_finds_the_app_bundle_after_moving_to_another_mac() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("Portable copy");
+        let exe = dir.join("Ink Dashboard.app/Contents/MacOS/ink-dashboard");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::write(&exe, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").unwrap();
+        fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+        let script = dir.join("Display.sh");
+        fs::write(
+            &script,
+            shell_launcher("/missing/original", "--device=Desk --seconds"),
+        )
+        .unwrap();
+        let result = std::process::Command::new("/bin/sh")
+            .arg(script)
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        assert_eq!(result.stdout, b"--device=Desk\n--seconds\n");
+    }
+
     #[test]
     fn launch_arguments_roundtrip_and_never_overwrite() {
         let mut d = DisplaySettings {
